@@ -40,35 +40,38 @@ void main() {
     float size = 2.0;
 
     if (uMode < 0.5) {
-        // ---------- Act II : ink cloud breaks into dust and settles into mountain ridges
-        float ang = r2 * TAU + (uT - 2.45) * 1.15 * (0.45 + r5);
-        float rad = 60.0 + 370.0 * pow(r1, 0.65);
-        vec2 start = vec2(1920.0, 1170.0) + vec2(cos(ang) * rad * 1.15, sin(ang) * rad * 0.78);
-        start += curl2(vec2(r4 * 380.0, r5 * 380.0), uT) * 105.0 * (r7 - 0.35);
-        float x = 130.0 + 3580.0 * pow(r4, 0.92);
-        float li = floor(r3 * 4.0);
-        float base = mix(1350.0, 770.0, li / 3.0);
-        float shift = li * 137.0;
-        float y = base;
+        // ---------- Act II : ink cloud breaks into dust and settles into the mountain washes
+        float ang = r2 * TAU + (uT - 2.45) * 1.10 * (0.45 + r5);
+        float rad = 50.0 + 310.0 * pow(r1, 0.70);
+        vec2 start = vec2(1920.0, 1180.0) + vec2(cos(ang) * rad * 1.20, sin(ang) * rad * 0.85);
+        start += curl2(vec2(r4 * 380.0, r5 * 380.0), uT) * 90.0 * (r7 - 0.35);
+        float x = 140.0 + 3560.0 * pow(r4, 0.94);
+        float li = floor(r3 * 5.0);
+        float base = mix(1370.0, 860.0, li / 4.0);
+        float shift = li * 151.0;
         float ga = (x - (560.0 + shift)) / 330.0;
-        float gb = (x - (1470.0 + shift * 0.6)) / 320.0;
-        float gc = (x - (2380.0 + shift * 0.3)) / 300.0;
-        float gd = (x - (3230.0 - shift * 0.4)) / 330.0;
-        y = max(y, base + 500.0 * exp(-ga * ga));
-        y = max(y, base + 590.0 * exp(-gb * gb));
-        y = max(y, base + 450.0 * exp(-gc * gc));
-        y = max(y, base + 540.0 * exp(-gd * gd));
-        y += (r6 - 0.5) * 74.0 + 38.0 * (1.0 - pow(r7, 3.0));
-        vec2 target = vec2(x, y);
+        float gb = (x - (1500.0 + shift * 0.6)) / 330.0;
+        float gc = (x - (2440.0 + shift * 0.35)) / 320.0;
+        float gd = (x - (3300.0 - shift * 0.4)) / 330.0;
+        float peak = 0.0;
+        peak = max(peak, 520.0 * exp(-ga * ga));
+        peak = max(peak, 600.0 * exp(-gb * gb));
+        peak = max(peak, 470.0 * exp(-gc * gc));
+        peak = max(peak, 550.0 * exp(-gd * gd));
+        float depth = (30.0 + 720.0 * pow(r6, 1.55)) * (0.38 + 0.62 * r8);
+        vec2 target = vec2(x, base + peak * 0.70 - depth);
         float delay = r8 * 0.55;
-        float prog = smoothstep(2.55 + delay * 0.5, 4.08 + delay * 0.25, uT);
+        float prog = smoothstep(2.58 + delay * 0.5, 4.10 + delay * 0.25, uT);
         float e = prog * prog * (3.0 - 2.0 * prog);
         pos = mix(start, target, e);
-        pos += curl2(vec2(r7 * 500.0, r8 * 500.0), uT * 1.3) * (1.0 - e) * 90.0 * sin(uT * 2.0 + id);
-        pos += vec2(sin(uT * 0.8 + id * 0.1), cos(uT * 0.6 + id * 0.07)) * 5.0 * e;
-        alpha = smoothstep(2.45, 2.78, uT) * (1.0 - smoothstep(4.78, 5.04, uT)) * (0.32 + 0.55 * r9) * (0.68 + 0.32 * sin(uT * 2.2 + id));
-        col = mix(vec3(0.040, 0.036, 0.033), vec3(0.19, 0.155, 0.12), r8 * 0.7);
-        size = 1.7 + 2.7 * pow(r6, 2.0);
+        pos += curl2(vec2(r7 * 500.0, r8 * 500.0), uT * 1.3) * (1.0 - e) * 75.0 * sin(uT * 2.0 + id);
+        pos += vec2(sin(uT * 0.8 + id * 0.1), cos(uT * 0.6 + id * 0.07)) * 4.0 * e;
+        float appear = smoothstep(2.45, 2.78, uT);
+        float settle = mix(1.0, 0.42, smoothstep(3.70, 4.45, uT));
+        float fadeOut = 1.0 - smoothstep(4.80, 5.05, uT);
+        alpha = appear * settle * fadeOut * (0.20 + 0.48 * r9) * (0.68 + 0.32 * sin(uT * 2.2 + id));
+        col = mix(vec3(0.042, 0.038, 0.034), vec3(0.20, 0.165, 0.13), r8 * 0.7);
+        size = 1.3 + 2.2 * pow(r6, 2.0);
     } else if (uMode < 1.5) {
         // ---------- radial ink burst (Act III eruption and Act IV splatter)
         float t0 = uT0 + r1 * uLife * 0.24;

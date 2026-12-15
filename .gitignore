@@ -1,0 +1,5 @@
+build/
+out/
+preview_tmp/
+*.ppm
+*.wav

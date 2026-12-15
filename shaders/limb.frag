@@ -6,10 +6,10 @@ uniform float uGild;
 uniform float uAlpha;
 
 vec3 goldL(float shade, float spec) {
-    vec3 dark = vec3(0.20, 0.105, 0.028);
-    vec3 mid = vec3(0.72, 0.475, 0.135);
-    vec3 hi = vec3(1.0, 0.835, 0.47);
-    vec3 wh = vec3(1.0, 0.975, 0.88);
+    vec3 dark = vec3(0.15, 0.085, 0.024);
+    vec3 mid = vec3(0.62, 0.40, 0.11);
+    vec3 hi = vec3(0.97, 0.79, 0.40);
+    vec3 wh = vec3(1.0, 0.95, 0.82);
     vec3 c = mix(dark, mid, smoothstep(0.0, 0.55, shade));
     c = mix(c, hi, smoothstep(0.55, 0.95, shade));
     c = mix(c, wh, clamp(spec, 0.0, 1.0));

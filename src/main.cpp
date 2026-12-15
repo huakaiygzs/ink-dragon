@@ -97,7 +97,7 @@ float glyphEnd[2] = {17.96f, 18.94f};
 // fluid simulation resources
 static const int SIM_N = 384;
 static const int SIM_LAYERS = 32;
-static const int SIM_STEPS = 96;
+static const int SIM_STEPS = 99;
 GLuint pSimAdvect = 0, pSimSplat = 0, pSimVort = 0, pSimDiv = 0, pSimJacobi = 0, pSimGrad = 0, pSimCopy = 0;
 Target fVel[2], fDye[2], fP[2], fDiv;
 GLuint dyeArrayTex = 0;
@@ -337,13 +337,13 @@ void runFluidSim() {
     float dt = 1.0f / 60.0f;
 
     // --- impact frame: dye blob + radial burst + ring of alternating vortices
-    simSplat(fDye, dc, 2.0f, 0.5f, 0.5f, 0.034f, 2.4f, 0.0f);
-    simSplat(fVel, vc, 3.0f, 0.5f, 0.5f, 0.036f, 125.0f, 0.0f);
-    for (int k = 0; k < 10; k++) {
-        float a = k * (TAU_F / 10.0f) + 0.2f;
-        float px = 0.5f + 0.022f * cosf(a), py = 0.5f + 0.022f * sinf(a);
+    simSplat(fDye, dc, 2.0f, 0.5f, 0.5f, 0.046f, 2.6f, 0.0f);
+    simSplat(fVel, vc, 3.0f, 0.5f, 0.5f, 0.060f, 380.0f, 0.0f);
+    for (int k = 0; k < 12; k++) {
+        float a = k * (TAU_F / 12.0f) + 0.2f;
+        float px = 0.5f + 0.030f * cosf(a), py = 0.5f + 0.030f * sinf(a);
         float sgn = (k % 2 == 0) ? 1.0f : -1.0f;
-        simSplat(fVel, vc, 1.0f, px, py, 0.040f, 520.0f * sgn, 0.0f);
+        simSplat(fVel, vc, 1.0f, px, py, 0.050f, 820.0f * sgn, 0.0f);
     }
 
     int snap = 0;
@@ -355,7 +355,7 @@ void runFluidSim() {
             glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, fVel[vc].tex); set1i(pSimAdvect, "uVel", 0);
             glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, fVel[vc].tex); set1i(pSimAdvect, "uSrc", 1);
             set2f(pSimAdvect, "uRes", (float)SIM_N, (float)SIM_N);
-            set1f(pSimAdvect, "uDt", dt); set1f(pSimAdvect, "uDiss", 0.991f);
+            set1f(pSimAdvect, "uDt", dt); set1f(pSimAdvect, "uDiss", 0.994f);
             glDrawArrays(GL_TRIANGLES, 0, 3);
             vc = nxt;
         }
@@ -365,21 +365,20 @@ void runFluidSim() {
             bindTarget(fVel[nxt]); setBlendNone(); glUseProgram(pSimVort);
             glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, fVel[vc].tex); set1i(pSimVort, "uVel", 0);
             set2f(pSimVort, "uRes", (float)SIM_N, (float)SIM_N);
-            set1f(pSimVort, "uDt", dt); set1f(pSimVort, "uEps", 1.55f); set1f(pSimVort, "uDiss", 0.995f);
+            set1f(pSimVort, "uDt", dt); set1f(pSimVort, "uEps", 2.15f); set1f(pSimVort, "uDiss", 0.996f);
             glDrawArrays(GL_TRIANGLES, 0, 3);
             vc = nxt;
         }
         // 3) billowing ink puffs: dye and momentum fed along a slowly turning spiral
-        if (step < 24) {
-            for (int s = 0; s < 2; s++) {
-                float a = step * 0.62f + 0.5f + s * PI_F + 0.28f * sinf(step * 0.35f);
-                float rr = 0.020f + 0.0019f * step;
+        if (step < 40) {
+            for (int s = 0; s < 3; s++) {
+                float a = step * 0.55f + 0.5f + s * 2.0944f + 0.30f * sinf(step * 0.31f + s);
+                float rr = 0.020f + 0.0017f * step;
                 float px = 0.5f + rr * cosf(a), py = 0.5f + rr * sinf(a);
-                simSplat(fDye, dc, 2.0f, px, py, 0.010f, 0.105f, 0.0f);
+                simSplat(fDye, dc, 2.0f, px, py, 0.014f, 0.215f, 0.0f);
                 float sgn = (((step + s) % 2) == 0) ? 1.0f : -1.0f;
-                simSplat(fVel, vc, 1.0f, px, py, 0.024f, 260.0f * sgn, 0.0f);
-                // outward push
-                simSplat(fVel, vc, 0.0f, px, py, 0.020f, 14.0f * cosf(a + 1.2f), 14.0f * sinf(a + 1.2f));
+                simSplat(fVel, vc, 1.0f, px, py, 0.028f, 380.0f * sgn, 0.0f);
+                simSplat(fVel, vc, 0.0f, px, py, 0.022f, 26.0f * cosf(a + 1.2f), 26.0f * sinf(a + 1.2f));
             }
         }
         // 4) pressure projection
@@ -389,7 +388,7 @@ void runFluidSim() {
             set2f(pSimDiv, "uRes", (float)SIM_N, (float)SIM_N);
             glDrawArrays(GL_TRIANGLES, 0, 3);
             clearTarget(fP[0]); pc = 0;
-            for (int it = 0; it < 9; it++) {
+            for (int it = 0; it < 8; it++) {
                 int nxt = 1 - pc;
                 bindTarget(fP[nxt]); setBlendNone(); glUseProgram(pSimJacobi);
                 glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, fP[pc].tex); set1i(pSimJacobi, "uP", 0);
@@ -413,11 +412,11 @@ void runFluidSim() {
             glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, fVel[vc].tex); set1i(pSimAdvect, "uVel", 0);
             glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, fDye[dc].tex); set1i(pSimAdvect, "uSrc", 1);
             set2f(pSimAdvect, "uRes", (float)SIM_N, (float)SIM_N);
-            set1f(pSimAdvect, "uDt", dt); set1f(pSimAdvect, "uDiss", 0.9975f);
+            set1f(pSimAdvect, "uDt", dt); set1f(pSimAdvect, "uDiss", 0.9993f);
             glDrawArrays(GL_TRIANGLES, 0, 3);
             dc = nxt;
         }
-        if ((step % 3) == 2 && snap < SIM_LAYERS) {
+        if (step >= 5 && ((step - 5) % 3) == 0 && snap < SIM_LAYERS) {
             // snapshot: draw the current dye (may live in slot dc)
             glBindFramebuffer(GL_FRAMEBUFFER, arrFBO);
             glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, dyeArrayTex, 0, snap);
@@ -1013,29 +1012,29 @@ void act3Dragon(float t) {
     vector<V2> P(NS + 1);
     vector<float> Z(NS + 1), W(NS + 1);
     float rise = 1.0f - smoothstep(5.15f, 6.35f, t);
-    float camX = 60.0f * (t - 5.0f) / 3.0f;
-    float camY = 55.0f * (t - 5.0f) / 3.0f;
+    float camX = 22.0f * (t - 5.0f) / 3.0f;
+    float camY = 34.0f * (t - 5.0f) / 3.0f;
     V2 headTan(1, 0);
     for (int i = 0; i <= NS; i++) {
         float u = (float)i / (float)NS;
-        float x = 1080.0f + 1380.0f * u + 190.0f * sinf(u * TAU_F * 1.12f + 0.3f) - 90.0f * sinf(u * PI_F);
-        float y = 1000.0f + 560.0f * u + 230.0f * sinf(u * TAU_F * 1.22f - 0.5f) + 170.0f * sinf(u * PI_F);
-        float dxdu = 1380.0f + 190.0f * TAU_F * 1.12f * cosf(u * TAU_F * 1.12f + 0.3f) - 90.0f * PI_F * cosf(u * PI_F);
-        float dydu = 560.0f + 230.0f * TAU_F * 1.22f * cosf(u * TAU_F * 1.22f - 0.5f) + 170.0f * PI_F * cosf(u * PI_F);
+        float x = 1000.0f + 1240.0f * u + 200.0f * sinf(u * TAU_F * 1.10f + 0.3f) - 80.0f * sinf(u * PI_F);
+        float y = 960.0f + 540.0f * u + 240.0f * sinf(u * TAU_F * 1.22f - 0.5f) + 190.0f * sinf(u * PI_F);
+        float dxdu = 1240.0f + 200.0f * TAU_F * 1.10f * cosf(u * TAU_F * 1.10f + 0.3f) - 80.0f * PI_F * cosf(u * PI_F);
+        float dydu = 540.0f + 240.0f * TAU_F * 1.22f * cosf(u * TAU_F * 1.22f - 0.5f) + 190.0f * PI_F * cosf(u * PI_F);
         V2 tan = norm(V2(dxdu, dydu));
         V2 nrm(-tan.y, tan.x);
-        float wave = 84.0f * sinf(u * TAU_F * 2.04f - (t - 5.0f) * 3.0f + 0.7f) * smoothstep(0.04f, 0.36f, u) * (0.55f + 0.45f * u);
+        float wave = 104.0f * sinf(u * TAU_F * 1.95f - (t - 5.0f) * 3.0f + 0.7f) * smoothstep(0.04f, 0.36f, u) * (0.55f + 0.45f * u);
         V2 pos = V2(x, y) + nrm * wave;
-        pos.x += camX - 110.0f * rise;
+        pos.x += camX - 120.0f * rise;
         pos.y += camY - 360.0f * rise;
         P[i] = pos;
-        Z[i] = 46.0f * sinf(u * TAU_F * 1.3f + 0.4f - (t - 5.0f) * 0.8f);
-        W[i] = 78.0f * (0.10f + 0.90f * powf(u, 0.60f)) * (0.90f + 0.16f * sinf(u * PI_F)) * (1.0f - 0.10f * smoothstep(0.80f, 1.0f, u));
+        Z[i] = 52.0f * sinf(u * TAU_F * 1.3f + 0.4f - (t - 5.0f) * 0.8f);
+        W[i] = 76.0f * (0.10f + 0.90f * powf(u, 0.60f)) * (0.90f + 0.16f * sinf(u * PI_F)) * (1.0f - 0.10f * smoothstep(0.80f, 1.0f, u));
         if (i == NS) headTan = norm(P[NS] - P[NS - 2]);
     }
     BodyParams bp;
-    bp.reveal = 0.10f + 1.05f * smoothstep(5.10f, 5.96f, t);
-    bp.gildFront = lerpf(1.10f, -0.15f, smoothstep(5.36f, 7.42f, t));
+    bp.reveal = 0.08f + 1.08f * smoothstep(5.10f, 5.88f, t);
+    bp.gildFront = lerpf(1.10f, -0.15f, smoothstep(5.34f, 7.32f, t));
     bp.dissolve = 0.0f;
     bp.scaleRows = 33.0f; bp.scaleCols = 6.0f; bp.ridge = 1.0f; bp.halo = 1.05f;
     bp.alpha = alpha;
@@ -1057,19 +1056,20 @@ void act3Dragon(float t) {
             buildLimb(frontL, base - n * (ww * 0.02f) + tan * (0.10f * ww), tan, ventral, 68.0f, 0.2f + k * 2.1f + 0.8f, t, -0.05f);
         }
     }
-    float limbGild = max(smoothstep(bp.gildFront + 0.05f, bp.gildFront - 0.05f, 0.34f),
-                         smoothstep(bp.gildFront + 0.05f, bp.gildFront - 0.05f, 0.68f));
-    drawLimbBatch(backL.v, t, limbGild, alpha * 0.93f);
+    float limbVis = smoothstep(0.74f, 1.04f, bp.reveal);
+    float limbGild = max(smoothstep(bp.gildFront - 0.05f, bp.gildFront + 0.05f, 0.34f),
+                         smoothstep(bp.gildFront - 0.05f, bp.gildFront + 0.05f, 0.68f));
+    drawLimbBatch(backL.v, t, limbGild, alpha * 0.93f * limbVis);
     drawBodyRibbon(P, Z, W, 1.0f, bp, t);
-    drawLimbBatch(frontL.v, t, limbGild, alpha);
+    drawLimbBatch(frontL.v, t, limbGild, alpha * limbVis);
 
-    float S = 228.0f;
+    float S = 282.0f;
     float rotA = atan2f(headTan.y, headTan.x);
-    V2 hc = P[NS] + rot2(V2(0.12f, -0.04f) * S, rotA);
-    float headAlpha = smoothstep(5.14f, 5.52f, t);
-    float headGild = smoothstep(5.34f, 6.25f, t);
-    float headEye = 0.12f + 0.88f * smoothstep(5.80f, 6.38f, t);
-    float jaw = 0.16f + 0.11f * sinf(t * 3.0f + 0.4f) + 0.05f * smoothstep(6.1f, 7.6f, t);
+    V2 hc = P[NS] + rot2(V2(0.10f, -0.03f) * S, rotA);
+    float headAlpha = smoothstep(5.16f, 5.50f, t);
+    float headGild = smoothstep(5.32f, 6.18f, t);
+    float headEye = 0.12f + 0.88f * smoothstep(5.78f, 6.34f, t);
+    float jaw = 0.18f + 0.12f * sinf(t * 3.0f + 0.4f) + 0.05f * smoothstep(6.1f, 7.6f, t);
     drawHeadSide(hc, S, rotA, t, jaw, headEye, headGild, headAlpha);
 }
 
@@ -1077,12 +1077,12 @@ void act4Dragon(float t) {
     float app = smoothstep(8.64f, 9.02f, t);
     if (app <= 0.002f) return;
     float grow = smoothstep(8.78f, 10.12f, t);
-    float sc = 82.0f * powf(1020.0f / 82.0f, grow);
-    sc += 44.0f * smoothstep(10.20f, 11.72f, t) + 560.0f * smoothstep(11.80f, 12.02f, t);
+    float sc = 84.0f * powf(900.0f / 84.0f, grow);
+    sc += 40.0f * smoothstep(10.20f, 11.72f, t) + 540.0f * smoothstep(11.80f, 12.02f, t);
     float dts = max(0.0f, t - 8.8f);
-    float cx = 1920.0f + 34.0f * sinf(dts * 0.85f) * expf(-dts * 0.55f);
-    float cy = 1130.0f - 44.0f * smoothstep(8.9f, 10.2f, t) + 18.0f * sinf(dts * 0.7f + 0.8f) * expf(-dts * 0.5f);
-    float roll = 0.030f * sinf(dts * 1.05f + 0.4f) * expf(-dts * 0.38f);
+    float cx = 1920.0f + 28.0f * sinf(dts * 0.85f) * expf(-dts * 0.55f);
+    float cy = 1135.0f - 88.0f * smoothstep(8.9f, 10.22f, t) + 14.0f * sinf(dts * 0.7f + 0.8f) * expf(-dts * 0.5f);
+    float roll = 0.028f * sinf(dts * 1.05f + 0.4f) * expf(-dts * 0.38f);
 
     // trailing serpentine body in the clouds behind the approaching head
     float bodyAlpha = smoothstep(8.68f, 9.0f, t) * (1.0f - smoothstep(10.02f, 10.36f, t)) * 0.97f;
@@ -1126,15 +1126,15 @@ void act5Dragon(float t) {
     float ph = t - 12.0f;
     for (int i = 0; i <= NS; i++) {
         float u = (float)i / (float)NS;
-        float x = 1920.0f + 770.0f * sinf(u * 7.0f + 0.5f + ph * 1.12f) + 190.0f * sinf(u * 14.5f - ph * 1.85f + 0.6f);
-        float y = 1080.0f + 720.0f * sinf(u * 5.6f + 1.2f + ph * 0.92f) - 120.0f * sinf(u * 12.5f + ph * 1.45f);
+        float x = 1920.0f + 730.0f * sinf(u * 7.2f + 0.5f + ph * 1.06f) + 175.0f * sinf(u * 14.2f - ph * 1.80f + 0.6f);
+        float y = 1080.0f + 700.0f * sinf(u * 5.8f + 1.2f + ph * 0.90f) - 112.0f * sinf(u * 12.2f + ph * 1.42f);
         P[i] = V2(x, y);
-        Z[i] = 1.4f * sinf(u * TAU_F * 1.08f + ph * 0.35f);
-        W[i] = 335.0f * (0.80f + 0.22f * sinf(u * 9.0f - ph * 1.9f + 1.0f)) * (0.90f + 0.10f * sinf(u * 23.0f + 0.7f));
+        Z[i] = 1.5f * sinf(u * TAU_F * 1.08f + ph * 0.35f);
+        W[i] = 308.0f * (0.80f + 0.24f * sinf(u * 9.0f - ph * 1.9f + 1.0f)) * (0.90f + 0.10f * sinf(u * 23.0f + 0.7f));
     }
     BodyParams bp;
     bp.reveal = 1.1f; bp.gildFront = -0.25f; bp.dissolve = 0.0f;
-    bp.scaleRows = 44.0f; bp.scaleCols = 6.2f; bp.ridge = 0.95f; bp.halo = 1.25f;
+    bp.scaleRows = 40.0f; bp.scaleCols = 5.8f; bp.ridge = 0.95f; bp.halo = 1.25f;
     bp.alpha = alpha; bp.seed = 5.6f;
     bp.gloss = 1.05f + 0.35f * sinf(ph * 3.0f);
     drawBodyRibbon(P, Z, W, 1.0f, bp, t);
@@ -1174,7 +1174,7 @@ void act6Dragon(float t, bool drawBody, bool drawHead) {
             float u = (float)i / (float)NS;
             ensoDragonPoint(u, pD, loose, scG, P[i]);
             Z[i] = 0.55f * sinf(u * TAU_F * 1.02f + 0.5f);
-            W[i] = 50.0f * scG * (0.10f + 0.90f * powf(u, 0.60f)) * (0.93f + 0.12f * sinf(u * PI_F)) * (1.0f - 0.08f * smoothstep(0.80f, 1.0f, u));
+            W[i] = 58.0f * scG * (0.10f + 0.90f * powf(u, 0.60f)) * (0.93f + 0.12f * sinf(u * PI_F)) * (1.0f - 0.08f * smoothstep(0.80f, 1.0f, u));
         }
         BodyParams bp;
         bp.reveal = 1.1f; bp.gildFront = -0.25f; bp.dissolve = dissolve;
@@ -1212,8 +1212,8 @@ void act6Dragon(float t, bool drawBody, bool drawHead) {
             ensoDragonPoint(0.965f, pD, loose, scG, p1);
             V2 tan = norm(p0 - p1);
             float rotA = atan2f(tan.y, tan.x);
-            float S = 95.0f * scG;
-            V2 hc = p0 + rot2(V2(0.12f, -0.04f) * S, rotA);
+            float S = 106.0f * scG;
+            V2 hc = p0 + rot2(V2(0.10f, -0.03f) * S, rotA);
             float jaw = 0.20f + 0.16f * sinf(t * 3.2f + 0.3f);
             float eye = 0.88f + 0.08f * sinf(t * 4.0f);
             drawHeadSide(hc, S, rotA, t, jaw, eye, 1.0f, headAlpha);
@@ -1249,7 +1249,7 @@ void renderFrame(float t) {
 
     // 2) particles that live behind the calligraphy / dragon
     if (t > 2.40f && t < 5.06f) {
-        drawParticles(0, 180000, t, V2(1920, 1170), 2.5f, 1.0f, 3.1f, 0.0f, 1.0f, 1.0f, false);
+        drawParticles(0, 130000, t, V2(1920, 1170), 2.5f, 1.0f, 3.1f, 0.0f, 1.0f, 1.0f, false);
     }
     if (t > 4.94f && t < 6.55f) {
         drawParticles(1, 48000, t, V2(1920, 930), 4.98f, 1.35f, 12.3f, 0.16f, 1.0f, 1.0f, false);

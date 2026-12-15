@@ -19,12 +19,12 @@ vec4 act1Fx(vec2 p, float t) {
 
     // ---------------- falling drop ----------------
     if (t > 0.02 && t < 1.46) {
-        float grow = smoothstep(0.03, 0.62, t);
+        float grow = smoothstep(0.02, 0.44, t);
         float hover = 1.0 + 0.025 * sin(t * 3.4);
         float fallP = clamp((t - 0.92) / 0.50, 0.0, 1.0);
         float dropY = 1540.0 + 7.0 * sin(t * 2.6) - 360.0 * pow(fallP, 1.85);
-        float rx = 64.0 * grow * hover * (1.0 - 0.075 * fallP);
-        float ry = 64.0 * grow * hover * (1.0 + 0.19 * fallP);
+        float rx = 86.0 * grow * hover * (1.0 - 0.075 * fallP);
+        float ry = 86.0 * grow * hover * (1.0 + 0.19 * fallP);
         vec2 dc = vec2(1920.0, dropY);
         vec2 rel = (q - dc) / vec2(rx, ry);
         float dist = length(rel);
@@ -71,49 +71,53 @@ vec4 act1Fx(vec2 p, float t) {
         {
             float rr = length(vec2(d.x / 3.05, d.y));
             float ang = atan(d.y * 3.05, d.x);
-            for (int k = 0; k < 4; k++) {
+            for (int k = 0; k < 3; k++) {
                 float fk = float(k);
-                float baseR = 42.0 + 520.0 * pow(tp, 0.62);
-                float R = baseR * (1.0 + 0.36 * fk);
-                float wob = 1.0 + 0.006 * sin(ang * 9.0 + fk * 2.1 + tp * 5.0);
-                float w = 2.2 + 1.6 * fk + 2.0 * exp(-tp * 5.0);
+                float baseR = 44.0 + 510.0 * pow(tp, 0.62);
+                float R = baseR * (1.0 + 0.34 * fk);
+                float wob = 1.0 + 0.008 * sin(ang * 7.0 + fk * 2.1 + tp * 4.0);
+                float w = 3.0 + 2.0 * fk + 5.0 * exp(-tp * 6.0);
                 float line = smoothstep(w, 0.0, abs(rr * wob - R));
-                float broken = 0.55 + 0.45 * smoothstep(0.25, 0.75, 0.5 + 0.5 * sin(ang * (11.0 + fk * 4.0) + fk * 1.7 + 0.8 * sin(ang * 4.0)));
-                float fade = exp(-tp * (1.25 + 0.28 * fk)) * smoothstep(0.0, 0.05, tp);
-                float a = line * broken * fade * (0.42 - 0.085 * fk);
-                over(oc, oa, mix(vec3(0.12, 0.10, 0.085), vec3(0.35, 0.29, 0.22), 0.45), a);
+                float broken = 0.58 + 0.42 * smoothstep(0.20, 0.75, 0.5 + 0.5 * sin(ang * (7.0 + fk * 3.0) + fk * 1.7 + 0.8 * sin(ang * 4.0)));
+                float fade = exp(-tp * (1.55 + 0.32 * fk)) * smoothstep(0.0, 0.05, tp);
+                float a = line * broken * fade * (0.34 - 0.075 * fk);
+                over(oc, oa, mix(vec3(0.14, 0.115, 0.095), vec3(0.36, 0.30, 0.23), 0.45), a);
             }
             // dark reflective pool right under the impact
-            float pool = exp(-dot(d / vec2(330.0, 105.0), d / vec2(330.0, 105.0)) * 1.2) * exp(-tp * 1.6);
-            over(oc, oa, vec3(0.50, 0.42, 0.33), pool * 0.16 * smoothstep(0.0, 0.06, tp));
+            float pool = exp(-dot(d / vec2(360.0, 120.0), d / vec2(360.0, 120.0)) * 1.2) * exp(-tp * 1.6);
+            over(oc, oa, vec3(0.50, 0.42, 0.33), pool * 0.14 * smoothstep(0.0, 0.6, tp));
         }
-        // crown splash
-        float env = smoothstep(0.0, 0.055, tp) * (1.0 - smoothstep(0.36, 0.82, tp));
-        if (env > 0.002) {
-            float R0 = 55.0 + 250.0 * pow(tp, 0.68);
-            vec2 e = vec2(d.x / (1.58 * R0), d.y / (0.56 * R0));
-            float r = length(e);
-            float a = atan(e.y, e.x);
-            if (d.y > -30.0 && r > 0.55 && r < 2.7 && d.x * d.x < 1300.0 * 1300.0) {
-                // upward crown wall with discrete spires and curling tips
-                float spire = max(0.0, sin(a * 9.0 + 0.72 + 0.25 * sin(tp * 7.0)));
-                float spikeL = pow(spire, 1.35);
-                float upperMask = smoothstep(-0.22, 0.10, e.y / max(r, 1e-3));
-                float L = env * (0.18 + 1.48 * spikeL + 0.20 * pow(max(0.0, sin(a * 23.0 + 1.0)), 3.0)) * upperMask;
-                float u = (r - 1.0) / max(L, 1e-4);
-                float curtain = smoothstep(1.0, 0.80, r < 1.0 ? 1.0 + (1.0 - r) * 4.0 : u + 0.0) * smoothstep(-0.03, 0.05, r - 1.0);
-                curtain = smoothstep(1.02, 0.78, (r - 1.0) / max(L, 1e-4)) * step(1.0, r) * step(r, 1.0 + L);
-                // gaps between spires near the top
-                float gapN = smoothstep(0.02, 0.35, spikeL + (1.0 - smoothstep(0.0, 0.55, (r - 1.0) / max(L, 1e-4))) * 0.7);
-                float texN = 0.65 + 0.35 * fbm3(vec2(a * 9.0, r * 4.0 - tp * 9.0));
-                float crownA = curtain * gapN * env * texN * 0.94;
-                // thick rim around the base, rounder and wet
-                float rim = smoothstep(0.085, 0.0, abs(r - 1.0)) * env * 0.95;
-                // inner dark hollow
-                float hollow = smoothstep(1.0, 0.45, r) * smoothstep(0.15, 0.75, u * 0.0 + env) * 0.22 * env;
-                vec3 crownC = mix(vec3(0.035, 0.031, 0.028), vec3(0.20, 0.15, 0.10), 0.25 * texN + 0.25 * smoothstep(0.65, 1.0, r));
-                over(oc, oa, crownC, clamp(crownA + rim + hollow, 0.0, 0.96));
+        // crown splash : a ring of slender ink spires rising from the impact ellipse
+        float env = smoothstep(0.0, 0.045, tp) * (1.0 - smoothstep(0.34, 0.80, tp));
+        if (env > 0.002 && d.y > -90.0 && d.y < 760.0 && abs(d.x) < 1150.0) {
+            float R0 = 118.0 + 250.0 * pow(tp, 0.62);
+            for (int k = 0; k < 18; k++) {
+                float fk = float(k);
+                float uA = (fk + 0.5) / 18.0;
+                float ang = mix(-0.10, PI + 0.10, uA);
+                vec2 base = vec2(R0 * 1.62 * cos(ang), R0 * 0.52 * sin(ang));
+                float hN = 0.50 + 0.50 * abs(sin(fk * 2.17 + 1.3) * sin(fk * 0.93 + 0.4) + 0.25);
+                float height = env * (100.0 + 200.0 * hN) * (0.62 + 0.38 * sin(ang)) * (0.80 + 0.20 * sin(tp * 9.0 + fk * 1.3));
+                float outX = cos(ang) * (18.0 + 44.0 * pow(tp, 0.6)) + 16.0 * sin(fk * 1.7 + tp * 7.0);
+                vec2 B = base + vec2(0.0, height);
+                vec2 M = mix(base, B, 0.56) + vec2(outX, 0.0);
+                float wB = (12.0 + 5.0 * hN) * (1.0 - 0.35 * tp);
+                float sdv = min(sdCapsule(d, base, M, wB, wB * 0.52), sdCapsule(d, M, B, wB * 0.52, 2.2));
+                float spikeA = smoothstep(2.2, -2.2, sdv) * (0.82 + 0.18 * fbm3(d * 0.05 + tp + fk));
+                vec3 scol = mix(vec3(0.032, 0.029, 0.026), vec3(0.18, 0.14, 0.095), 0.20 + 0.34 * smoothstep(0.0, 0.8, (d.y - base.y) / max(height, 1.0)));
+                over(oc, oa, scol, clamp(spikeA, 0.0, 0.95) * env);
+                float bd = length(d - B) / (5.5 + 4.5 * hN * (1.0 - 0.25 * tp));
+                over(oc, oa, vec3(0.038, 0.034, 0.031), smoothstep(1.05, 0.72, bd) * env * 0.92);
             }
+            // wet crown rim : the crown's base ellipse and an inner echo
+            vec2 e = vec2(d.x / (R0 * 1.62), d.y / (R0 * 0.52));
+            float rE = length(e);
+            float front2 = (e.y < 0.16) ? 1.0 : 0.42;
+            float arc = smoothstep(0.085, 0.02, abs(rE - 1.0)) * front2;
+            float arcWob = 0.80 + 0.20 * vnoise(vec2(atan(e.y, e.x) * 9.0, tp * 6.0));
+            over(oc, oa, vec3(0.032, 0.029, 0.026), arc * env * arcWob * 0.95);
+            float arc2 = smoothstep(0.05, 0.012, abs(rE - (0.70 - 0.10 * tp))) * smoothstep(0.42, 0.08, abs(e.y));
+            over(oc, oa, vec3(0.09, 0.075, 0.06), arc2 * env * 0.50);
         }
         // inner rebound jet + droplets
         {
@@ -136,8 +140,8 @@ vec4 act1Fx(vec2 p, float t) {
                 float sp = 0.55 + 0.65 * hash11(fk * 3.71 + 1.3);
                 float vx = cos(a) * (300.0 + 380.0 * sp) * side;
                 float vy = (260.0 + 460.0 * sp) * (0.65 + 0.35 * sin(a));
-                float bx = 1.58 * 62.0 * cos(a) * side;
-                float by = 0.56 * 62.0 * sin(a) + 12.0;
+                float bx = 1.62 * 150.0 * cos(a) * side;
+                float by = 0.52 * 150.0 * sin(a) + 26.0;
                 vec2 pos = vec2(bx + vx * tp, by + vy * tp - 900.0 * tp * tp);
                 float rad = (5.0 + 8.0 * hash11(fk * 9.1 + 2.0)) * (1.0 - 0.35 * clamp(tp, 0.0, 1.0));
                 vec2 dr = (d - pos) / vec2(rad * (1.0 + 0.25 * tp * 3.0), rad * (1.0 - 0.15 * tp * 2.0));
@@ -266,14 +270,14 @@ vec4 cranesFx(vec2 p, float t) {
     for (int i = 0; i < 4; i++) {
         float fi = float(i);
         float dt = t - 3.15;
-        float bx = 900.0 + 170.0 * fi + dt * (555.0 + 22.0 * fi) + 36.0 * sin(dt * 0.9 + fi * 1.7);
-        float by = 1590.0 + 70.0 * sin(fi * 1.9 + 0.6) + 28.0 * sin(dt * 1.05 + fi * 1.3) + dt * 34.0 - 0.055 * (bx - 1100.0) * (1.0 + 0.12 * sin(fi * 2.2));
-        float S = 58.0 + 7.0 * sin(fi * 1.31 + 0.4);
+        float bx = 1420.0 + 150.0 * fi + dt * (525.0 + 20.0 * fi) + 34.0 * sin(dt * 0.9 + fi * 1.7);
+        float by = 1480.0 + 80.0 * sin(fi * 1.9 + 0.6) + dt * 105.0 + 30.0 * sin(dt * 1.05 + fi * 1.3) - 0.050 * (bx - 1400.0) * (1.0 + 0.12 * sin(fi * 2.2));
+        float S = 84.0 + 8.0 * sin(fi * 1.31 + 0.4);
         float flapFreq = 3.1 + 0.25 * fi;
         float glide = 0.62 + 0.38 * smoothstep(-0.2, 0.5, sin(dt * 1.15 + fi * 1.7));
         float f = (0.28 + 0.62 * sin(dt * flapFreq + fi * 1.9)) * glide + 0.10;
         float rotA = -0.07 + 0.05 * sin(dt * 0.8 + fi);
-        vec4 c = craneOne(p, vec2(bx, by), S, rotA, f, appear * (0.86 + 0.14 * (fi / 3.0)));
+        vec4 c = craneOne(p, vec2(bx, by), S, rotA, f, appear * (0.88 + 0.12 * (fi / 3.0)));
         over(C, A, c.rgb / max(c.a, 1e-4), c.a);
     }
     return vec4(C, clamp(A, 0.0, 1.0));

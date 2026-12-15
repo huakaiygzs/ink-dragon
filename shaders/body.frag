@@ -13,10 +13,10 @@ uniform float uSeed;
 uniform float uGloss;      // extra moving glints
 
 vec3 goldColor(float shade, float spec, float tint) {
-    vec3 dark = vec3(0.21, 0.115, 0.03);
-    vec3 mid = vec3(0.72, 0.48, 0.14);
-    vec3 hi = vec3(1.0, 0.83, 0.46);
-    vec3 wh = vec3(1.0, 0.97, 0.86);
+    vec3 dark = vec3(0.15, 0.085, 0.024);
+    vec3 mid = vec3(0.62, 0.40, 0.11);
+    vec3 hi = vec3(0.97, 0.79, 0.40);
+    vec3 wh = vec3(1.0, 0.95, 0.82);
     vec3 c = mix(dark, mid, smoothstep(0.0, 0.55, shade));
     c = mix(c, hi, smoothstep(0.55, 0.95, shade));
     c = mix(c, wh, clamp(spec, 0.0, 1.0));
@@ -30,7 +30,7 @@ void main() {
 
     // shared masks
     float rn = fbm3(vec2(u * 36.0 + uSeed, t * 4.2));
-    float keep = smoothstep(uReveal + 0.04, uReveal - 0.04, u + (rn - 0.5) * 0.055);
+    float keep = smoothstep(uReveal + 0.030, uReveal - 0.030, u + (rn - 0.5) * 0.030);
     float dn = fbm3(vec2(u * 74.0 - uT * 0.8 + uSeed, t * 5.0));
     float disKeep = smoothstep(0.0, 0.035, (1.0 - uDissolve) * 1.085 - u + (dn - 0.5) * 0.06);
     keep *= disKeep;
@@ -39,7 +39,7 @@ void main() {
     float flowN = fbm3(vec2(u * uScaleRows * 0.38 - uT * 0.85 + uSeed, t * 1.9));
     float fineN = fbm3(vec2(u * uScaleRows * 2.4 - uT * 1.6 + 2.0, t * 4.2 + 3.0));
     float cellBase = hash21(floor(vec2(u * uScaleRows * 2.0, t * 9.0)) + uSeed * 9.1);
-    float gildAll = smoothstep(uGildFront + 0.02, uGildFront - 0.02, u - cellBase * 0.055 + (rn - 0.5) * 0.03);
+    float gildAll = smoothstep(uGildFront - 0.02, uGildFront + 0.02, u - cellBase * 0.055 + (rn - 0.5) * 0.03);
 
     vec3 inkBase = mix(vec3(0.022, 0.020, 0.019), vec3(0.125, 0.098, 0.066), 0.32 * flowN + 0.16);
 
@@ -57,7 +57,7 @@ void main() {
         float halo = smoothstep(1.52, 1.02, t) * 0.24 * (0.35 + 0.65 * hn) * uHalo * keep * uAlpha;
         if (spike > 0.003) {
             float cellR = hash21(vec2(floor(sp * 1.7), 3.1) + uSeed);
-            float g = smoothstep(0.28, 0.82, tip) * smoothstep(uGildFront + 0.02, uGildFront - 0.02, u - cellR * 0.04);
+            float g = smoothstep(0.28, 0.82, tip) * smoothstep(uGildFront - 0.02, uGildFront + 0.02, u - cellR * 0.04);
             vec3 cInk = mix(inkBase * 0.62, vec3(0.16, 0.125, 0.085), 0.35 * tip + 0.2 * flowN);
             vec3 cGold = goldColor(0.35 + 0.62 * tip, 0.25 + 0.45 * smoothstep(0.72, 0.98, tip), 1.0);
             vec3 col = mix(cInk, cGold, g * 0.92);
@@ -110,7 +110,7 @@ void main() {
     float cellR = hash21(cell + uSeed * 17.3);
     float cellR2 = hash21(cell * 1.37 + 4.1 + uSeed);
     float glintWave = pow(0.5 + 0.5 * sin(sx * 0.62 + t * 2.0 - uT * 5.2 + cellR * 23.0 + uSeed * 3.0), 10.0);
-    float gold = smoothstep(uGildFront + 0.02, uGildFront - 0.02, u - cellR2 * 0.075 + (fineN - 0.5) * 0.035);
+    float gold = smoothstep(uGildFront - 0.02, uGildFront + 0.02, u - cellR2 * 0.075 + (fineN - 0.5) * 0.035);
     // embossed ink scales before gilding
     vec3 sInk = ink * (0.68 + 0.56 * diff) * (1.0 - 0.55 * edge);
     sInk += vec3(0.085, 0.068, 0.046) * spec * (1.0 - edge);
@@ -136,7 +136,7 @@ void main() {
     // ------------------------------------------------------------------ golden belly plates
     float bp = fract(u * uScaleRows * 1.42 + 0.035 * sin(t * 3.0) + 0.10);
     float bgroove = smoothstep(0.13, 0.0, min(bp, 1.0 - bp));
-    float goldB = smoothstep(uGildFront + 0.025, uGildFront - 0.025, u);
+    float goldB = smoothstep(uGildFront - 0.025, uGildFront + 0.025, u);
     vec3 bellyInk = mix(ink * 0.80, vec3(0.20, 0.16, 0.105), 0.20 + 0.35 * bp);
     vec3 bellyGold = goldColor(0.50 + 0.34 * bp + 0.12 * cyl, (1.0 - bgroove) * 0.34 + 0.32 * pow(bp, 4.0), 1.0) * 0.95;
     bellyGold *= 0.88 + 0.16 * vnoise(vec2(u * 120.0, t * 12.0));
