@@ -6,9 +6,10 @@
 
 ## 成片
 
-- 4K60 成片（MP4，H.264 High + AAC 48 kHz 立体声）：`renders` 分支 `ink-dragon-4k60.mp4` 与 GitHub Release `v1.0` 附件
-- 网页展示：仓库根目录 `index.html`（内嵌成片播放与下载）
-- 过程预览与质检：`renders` 分支 `v7/`（全片 30fps 预览、分镜接触表、转场接触表）
+- 4K60 成片（MP4，H.264 High + AAC 48 kHz 立体声）：`renders/final/ink-dragon-4k60.mp4`（`renders` 分支）、GitHub Release `v1.0` 附件，以及本仓库根目录 `ink-dragon-4k60.mp4`
+- 网页展示：仓库根目录 `index.html`（内嵌成片播放与下载，海报 `poster.jpg`）
+- 4K 分镜静帧：`renders/final/sheet_1.jpg` … `sheet_4.jpg` 与 `renders/final/stills/`
+- 预览与转场质检：`renders/v7/`（全片 30fps 预览、分镜接触表、转场接触表）
 
 ## 成片规格
 
