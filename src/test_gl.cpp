@@ -1,6 +1,6 @@
 // Minimal EGL + OpenGL probe used to validate the headless render environment.
-#include <EGL/egl.h>
 #include <epoxy/gl.h>
+#include <EGL/egl.h>
 #include <cstdio>
 #include <vector>
 #include <chrono>
