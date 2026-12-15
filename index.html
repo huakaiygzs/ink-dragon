@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>墨龙 · Ink Dragon — 4K60 程序化水墨动画</title>
+<style>
+  :root{
+    --paper:#f1e9d8; --paper-dim:#d9cfb9; --ink:#0f0e0c; --ink-soft:#26231f;
+    --cinnabar:#b33423; --gold:#c79a4b; --gold-hi:#f0d28a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(120% 80% at 50% -10%, #2a2622 0%, #141210 55%, #0b0a09 100%);
+    color:var(--paper);
+    font-family:"Songti SC","STSong","Noto Serif SC",Georgia,"Times New Roman",serif;
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  body::before{
+    content:""; position:fixed; inset:0; pointer-events:none; opacity:.06; mix-blend-mode:screen;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.8  0 0 0 0 0.72  0 0 0 0 0.55  0 0 0 0 0.9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 18px 56px;position:relative}
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:18px;flex-wrap:wrap}
+  .title{display:flex;align-items:baseline;gap:14px}
+  h1{font-size:clamp(34px,6vw,58px);margin:0;letter-spacing:.16em;font-weight:900;color:var(--paper);
+     text-shadow:0 0 34px rgba(199,154,75,.18)}
+  h1 span{color:var(--cinnabar);font-size:.42em;letter-spacing:.28em;font-weight:700;margin-left:.2em;vertical-align:middle;opacity:.95}
+  .sub{color:var(--paper-dim);font-size:14px;letter-spacing:.14em;opacity:.86;line-height:1.7}
+  .seal{width:52px;height:52px;border-radius:9px;background:var(--cinnabar);color:#f7eedb;display:grid;
+        place-items:center;font-weight:900;font-size:20px;line-height:1.02;letter-spacing:0;box-shadow:0 6px 22px rgba(179,52,35,.35);
+        transform:rotate(-3deg);writing-mode:vertical-rl;text-orientation:upright;padding:5px 0;flex:0 0 auto}
+  .stage{position:relative;border-radius:14px;overflow:hidden;background:#000;
+         box-shadow:0 30px 80px rgba(0,0,0,.6), 0 0 0 1px rgba(199,154,75,.28), 0 0 0 7px rgba(15,14,12,.65);
+         aspect-ratio:16/9}
+  .stage video{width:100%;height:100%;display:block;background:#000;object-fit:contain}
+  .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:16px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{border:1px solid rgba(199,154,75,.42);color:var(--gold-hi);font-size:12px;letter-spacing:.12em;
+        padding:6px 11px;border-radius:999px;background:rgba(199,154,75,.06);white-space:nowrap}
+  .actions{display:flex;gap:10px;flex-wrap:wrap}
+  a.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:999px;text-decoration:none;
+        font-weight:700;letter-spacing:.12em;font-size:14px;transition:transform .2s ease, box-shadow .2s ease}
+  a.btn.primary{background:linear-gradient(135deg,#d8ab58,#a8752a);color:#17120a;box-shadow:0 10px 26px rgba(199,154,75,.28)}
+  a.btn.ghost{border:1px solid rgba(240,210,138,.45);color:var(--gold-hi);background:rgba(0,0,0,.18)}
+  a.btn:hover{transform:translateY(-1px)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:28px}
+  .card{border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:16px 17px;background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.012))}
+  .card h3{margin:0 0 8px;font-size:15px;letter-spacing:.16em;color:var(--gold-hi);font-weight:700}
+  .card p{margin:0;font-size:13px;line-height:1.85;color:#cfc6b4;letter-spacing:.03em}
+  .acts{margin-top:26px;border-top:1px solid rgba(255,255,255,.08);padding-top:20px}
+  .acts h2{margin:0 0 14px;font-size:17px;letter-spacing:.24em;color:var(--paper);font-weight:700}
+  .act{display:grid;grid-template-columns:74px 1fr;gap:12px;padding:10px 0;border-bottom:1px dashed rgba(255,255,255,.07)}
+  .act b{color:var(--cinnabar);font-size:13px;letter-spacing:.12em;font-weight:700}
+  .act span{font-size:13.5px;color:#d3cab8;line-height:1.75;letter-spacing:.03em}
+  .act i{font-style:normal;color:var(--gold);margin-right:8px}
+  footer{margin-top:28px;color:#8f8778;font-size:12px;letter-spacing:.12em;line-height:1.9;text-align:center}
+  @media (max-width:560px){ .wrap{padding:20px 12px 40px} h1 span{display:block;margin:4px 0 0} .act{grid-template-columns:62px 1fr} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="title">
+        <h1>墨龙<span>INK DRAGON</span></h1>
+        <div class="seal" aria-hidden="true">墨龙</div>
+      </div>
+      <div class="sub">二十秒东方水墨史诗 · 一墨开天地，化山河，破山而出，穿云见龙，游龙归墨。</div>
+    </div>
+    <div class="sub" style="text-align:right">宣纸白 · 深墨黑 · 赤金色 · 朱砂红<br>全程序化生成 · 无任何 AI 图像 / 视频 / 音乐素材</div>
+  </header>
+
+  <div class="stage">
+    <video id="film" controls playsinline preload="metadata" poster="poster.jpg">
+      <source src="ink-dragon-4k60.mp4" type="video/mp4">
+      您的浏览器不支持内嵌视频，请下载 MP4 文件观看。
+    </video>
+  </div>
+
+  <div class="bar">
+    <div class="chips">
+      <span class="chip">20.0 秒</span>
+      <span class="chip">原生 3840 × 2160 · 4K</span>
+      <span class="chip">60 FPS</span>
+      <span class="chip">16 : 9</span>
+      <span class="chip">H.264 High · AAC 48 kHz 立体声</span>
+    </div>
+    <div class="actions">
+      <a class="btn primary" href="ink-dragon-4k60.mp4" download="墨龙_4K60.mp4">↓ 下载 4K 成片 MP4</a>
+      <a class="btn ghost" href="https://github.com/huakaiygzs/ink-dragon/releases/tag/v1.0" target="_blank" rel="noopener">GitHub Release ↗</a>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h3>流体 · 一墨开天地</h3>
+      <p>384×384 稳定流体求解器（半拉格朗日平流、14 个初始涡旋、涡量约束、8 次 Jacobi 压力投影、螺旋脉冲墨源），预计算为 32 层时间纹理；叠加对数螺旋墨潮与卷曲墨丝合成，配合皇冠水花、反弹墨柱、飞溅墨珠与三圈涟漪。</p>
+    </div>
+    <div class="card">
+      <h3>粒子 · 聚散成山河</h3>
+      <p>三十余万 GPU 粒子实例按镜头解析求值：13 万墨尘自墨潮螺旋散出、沿山势沉降为皴墨；6.4 万墨金碎屑破山；7 万龙吟火星与墨点；8.6 万鳞片化尘沿圆相飞散；落款时金尘缓散。</p>
+    </div>
+    <div class="card">
+      <h3>巨龙 · 墨骨金鳞</h3>
+      <p>170–200 段脊柱空间曲线与深度分块排序，曲率自适应收束杜绝折叠；错位扇贝鳞片以弧线叠压，逐片鎏金阈值沿龙身点亮，赤金腹甲与背脊火焰棘、四足五爪、飘动尾鬃。正/侧两套 SDF 龙首：鹿角、金瞳、鼻吻、獠牙、长须、口颚与火焰眉鬃。</p>
+    </div>
+    <div class="card">
+      <h3>山水 · 层峦云海</h3>
+      <p>七层参数化山脊与多重分形皴擦，远淡近浓、云雾留白；程序化苍松生于崖脊，朱砂红日自山后升起，红冠仙鹤振翅掠过；镜头推入山谷，云层漫过镜头，再回到淡雅宣纸与远山。</p>
+    </div>
+    <div class="card">
+      <h3>书法 · 一笔圆相</h3>
+      <p>巨龙解体为一笔飞白圆相：湿边浓墨、越写越干的飞白笔路、自然收锋；圆相中央以毛笔逐笔揭示“墨龙”二字，叠加宣纸渗化与干笔纹理；最后落下朱砂白文篆印，金石斑驳与印泥晕染皆由程序生成。</p>
+    </div>
+    <div class="card">
+      <h3>原创配乐 · 音效</h3>
+      <p>48 kHz 立体声全程代码合成：空灵古琴拨弦与泛音、水滴与暗流、竹笛、古筝轮指、弦乐与合唱、中国大鼓、铜锣、合成龙吟、破风与冲击低频、鳞片清响、毛笔书写、印章落纸，逐帧对齐七幕节奏，以悠长古琴泛音收束。</p>
+    </div>
+  </div>
+
+  <section class="acts">
+    <h2>分幕</h2>
+    <div class="act"><b>第一幕</b><span><i>0 – 2.5s · 一墨开天地</i>宣纸中央浓墨凝聚、坠落，撞击水面激起皇冠水花与层层涟漪，墨潮翻涌成云海，镜头缓推。</span></div>
+    <div class="act"><b>第二幕</b><span><i>2.5 – 5s · 墨化山河</i>墨潮碎为墨尘，翻涌聚合成层峦叠嶂、苍松云海；朱砂红日升起，仙鹤振翅飞过，镜头推入山谷。</span></div>
+    <div class="act"><b>第三幕</b><span><i>5 – 8s · 墨龙破山</i>谷底墨浪炸裂，巨龙腾空而起，修长身躯呈 S 形游动，金鳞自首向尾逐片点亮，镜头侧跟穿行群峰。</span></div>
+    <div class="act"><b>第四幕</b><span><i>8 – 12s · 穿云见龙</i>浓云吞没镜头；破云之后巨龙迎面冲来，金瞳燃亮，张口露出獠牙，龙吟震彻，冲击波与金火墨点迸散。</span></div>
+    <div class="act"><b>第五幕</b><span><i>12 – 14s · 御龙穿行</i>镜头掠过龙首，贴着巨龙身躯在云隧中高速穿行，金鳞弧线、黑墨鳞隙与背脊烈焰在速度流光中掠过。</span></div>
+    <div class="act"><b>第六幕</b><span><i>14 – 17s · 游龙归墨</i>镜头迅速拉远，巨龙盘旋成圆，自首至尾化为金尘与浓墨，沿飞行轨迹写成一笔苍劲的圆形书法墨迹。</span></div>
+    <div class="act"><b>第七幕</b><span><i>17 – 20s · 墨龙落款</i>宣纸与远山复归淡雅，墨环中央逐笔写出“墨龙”，朱印落下，金尘缓散，古琴泛音悠远定格。</span></div>
+  </section>
+
+  <footer>墨龙 · C++17 / OpenGL 3.3 · 软件光栅 4K60 离线渲染 + numpy/scipy 原创音频合成 · 3840×2160 @ 60fps · 1200 帧 · 20.0s</footer>
+</div>
+<script>
+  // 若浏览器允许，尝试静音自动播放；用户可随时取消静音。
+  (function(){
+    var v=document.getElementById('film');
+    v.addEventListener('canplay', function(){ v.muted=true; var p=v.play(); if(p&&p.catch)p.catch(function(){ v.muted=false; }); }, {once:true});
+    v.addEventListener('click', function(){ if(v.muted){ v.muted=false; } });
+  })();
+</script>
+</body>
+</html>
