@@ -132,13 +132,18 @@ GLuint compileStage(GLenum type, const string& src, const string& label) {
 }
 
 GLuint makeProgram(const string& vsPath, const string& fsPath, bool common = true) {
-    string head = "#version 330 core\n";
     string commonSrc = readText("shaders/common.glsl");
-    string vsSrc, fsSrc;
-    if (vsPath.size() && vsPath[0] == '@') vsSrc = readText(vsPath.substr(1));
-    else vsSrc = head + readText(vsPath);
-    if (fsPath.size() && fsPath[0] == '@') fsSrc = readText(fsPath.substr(1));
-    else fsSrc = head + (common ? commonSrc + "\n" : "") + readText(fsPath);
+    auto decorate = [&](const string& path, bool addCommon) -> string {
+        string src = readText(path[0] == '@' ? path.substr(1) : path);
+        string out;
+        bool hasVersion = src.rfind("#version", 0) == 0;
+        if (!hasVersion) out += "#version 330 core\n";
+        if (addCommon) out += commonSrc + "\n";
+        out += src;
+        return out;
+    };
+    string vsSrc = decorate(vsPath, false);
+    string fsSrc = decorate(fsPath, common);
     GLuint vs = compileStage(GL_VERTEX_SHADER, vsSrc, vsPath);
     GLuint fs = compileStage(GL_FRAGMENT_SHADER, fsSrc, fsPath);
     GLuint p = glCreateProgram();
