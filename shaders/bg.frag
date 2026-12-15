@@ -170,6 +170,13 @@ vec3 landscape(vec2 p, float t, float zoom, float focusY, float panX, float panY
 // ---------------------------------------------------------------------------
 // Act I : ink fluid bloom on paper
 // ---------------------------------------------------------------------------
+float dyeAt(vec2 uv, float lf) {
+    float l0 = floor(lf);
+    float l1 = min(l0 + 1.0, uDyeLayers - 1.0);
+    float fr = fract(lf);
+    return mix(texture(uDye, vec3(uv, l0)).r, texture(uDye, vec3(uv, l1)).r, fr);
+}
+
 vec3 act1Scene(vec2 p, float t) {
     vec3 col = paperBase(p, t);
     // slow push-in around the impact point
@@ -179,14 +186,14 @@ vec3 act1Scene(vec2 p, float t) {
     // faint warm wash under fluid
     if (uDyeOn > 0.5 && t > 1.40) {
         vec2 uv = (q - c) / 1760.0 + 0.5;
-        float lf = clamp((t - 1.42) * 47.0, 0.0, uDyeLayers - 1.001);
+        float lf = clamp((t - 1.4533) * 20.0, 0.0, uDyeLayers - 1.001);
         if (uv.x > 0.002 && uv.x < 0.998 && uv.y > 0.002 && uv.y < 0.998) {
             // warp coordinates for fine silky tendrils
             float wob = smoothstep(1.55, 2.30, t);
-            vec2 warp = vec2(fbm3(q * 0.0060 + vec2(2.3, 1.1)), fbm3(q * 0.0060 + vec2(9.1, 4.7))) - 0.5;
-            vec2 wuv = uv + warp * 0.016 * wob;
-            float d = texture(uDye, vec3(wuv, lf)).r;
-            float d2 = texture(uDye, vec3(wuv * 1.02 - 0.01, lf)).r;
+            vec2 warp = (vec2(fbm3(q * 0.0060 + vec2(2.3, 1.1)), fbm3(q * 0.0060 + vec2(9.1, 4.7))) - 0.5) * 0.024;
+            vec2 wuv = uv + warp * wob;
+            float d = dyeAt(wuv, lf);
+            float d2 = dyeAt(wuv * 1.02 - 0.01, lf);
             float th = fbm4(q * vec2(0.0085, 0.0115) + vec2(t * 0.15, -t * 0.10));
             float th2 = fbm3(q * vec2(0.030, 0.034) + vec2(-t * 0.3, t * 0.2));
             float dd = d * (0.80 + 0.55 * (th - 0.5)) + 0.11 * (th - 0.5) + 0.05 * (th2 - 0.5) * smoothstep(0.05, 0.4, d);

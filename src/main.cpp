@@ -65,7 +65,7 @@ float GS = 0.25f;
 struct Target { GLuint fbo = 0, tex = 0; int w = 0, h = 0; };
 
 // programs
-GLuint pBg = 0, pPine = 0, pBright = 0, pBlur = 0, pFinal = 0;
+GLuint pBg = 0, pPine = 0, pBright = 0, pBlur = 0, pFinal = 0, pFx = 0;
 GLuint pBrush = 0, pCover = 0, pGlyph = 0, pSeal = 0, pInkComp = 0;
 
 // VAOs / VBOs
@@ -83,6 +83,16 @@ float glyphBox[2] = {660.0f, 730.0f};
 V2 glyphCenter[2] = {V2(1004.0f, 1338.0f), V2(1024.0f, 752.0f)};
 float glyphStart[2] = {17.06f, 18.00f};
 float glyphEnd[2] = {17.96f, 18.94f};
+
+// fluid simulation resources
+static const int SIM_N = 384;
+static const int SIM_LAYERS = 32;
+static const int SIM_STEPS = 96;
+GLuint pSimAdvect = 0, pSimSplat = 0, pSimVort = 0, pSimDiv = 0, pSimJacobi = 0, pSimGrad = 0, pSimCopy = 0;
+Target fVel[2], fDye[2], fP[2], fDiv;
+GLuint dyeArrayTex = 0;
+GLuint arrFBO = 0;
+bool simReady = false;
 
 static const V2 CANVAS_CENTER_PAGE(1950.0f, 1035.0f);
 static const float CANVAS_LOGICAL = 2048.0f;
@@ -234,6 +244,180 @@ void loadFont() {
     glyphTex[0] = makeGlyphTexture(0x58A8, glyphBox[0], s0); // 墨
     glyphTex[1] = makeGlyphTexture(0x9F99, glyphBox[1], s1); // 龙
     printf("glyphs loaded: Mo %dpx, Long %dpx (canvas %d)\n", s0, s1, CS);
+}
+
+// ----------------------------------------------------------------------------
+// GPU stable-fluids simulation for Act I (precomputed once, sampled by time)
+// ----------------------------------------------------------------------------
+void clearTarget(Target& t, float r = 0, float g = 0, float b = 0, float a = 0) {
+    glBindFramebuffer(GL_FRAMEBUFFER, t.fbo);
+    glViewport(0, 0, t.w, t.h);
+    glClearColor(r, g, b, a);
+    glClear(GL_COLOR_BUFFER_BIT);
+}
+
+void simSplat(Target fields[2], int& cur, float mode, float px, float py, float radius, float v0, float v1) {
+    int nxt = 1 - cur;
+    bindTarget(fields[nxt]);
+    setBlendNone();
+    glUseProgram(pSimSplat);
+    glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, fields[cur].tex); set1i(pSimSplat, "uSrc", 0);
+    set2f(pSimSplat, "uRes", (float)SIM_N, (float)SIM_N);
+    set2f(pSimSplat, "uPoint", px, py);
+    set1f(pSimSplat, "uRadius", radius);
+    set1f(pSimSplat, "uMode", mode);
+    GLint l = glGetUniformLocation(pSimSplat, "uVal"); if (l >= 0) glUniform4f(l, v0, v1, 0.0f, 0.0f);
+    glBindVertexArray(fullVAO);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    cur = nxt;
+}
+
+void simSnapshot(int layer) {
+    glBindFramebuffer(GL_FRAMEBUFFER, arrFBO);
+    glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, dyeArrayTex, 0, layer);
+    glViewport(0, 0, SIM_N, SIM_N);
+    setBlendNone();
+    glUseProgram(pSimCopy);
+    glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, fDye[0].tex);
+    glBindVertexArray(fullVAO);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+}
+
+void runFluidSim() {
+    if (!glGetString(GL_VERSION)) return;
+    auto makeF = [&](int n) { return makeTarget(n, n, GL_RGBA16F, GL_RGBA, GL_FLOAT); };
+    fVel[0] = makeF(SIM_N); fVel[1] = makeF(SIM_N);
+    fDye[0] = makeF(SIM_N); fDye[1] = makeF(SIM_N);
+    fP[0] = makeF(SIM_N); fP[1] = makeF(SIM_N);
+    fDiv = makeF(SIM_N);
+
+    glGenTextures(1, &dyeArrayTex);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, dyeArrayTex);
+    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA16F, SIM_N, SIM_N, SIM_LAYERS, 0, GL_RGBA, GL_FLOAT, nullptr);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glGenFramebuffers(1, &arrFBO);
+    glBindFramebuffer(GL_FRAMEBUFFER, arrFBO);
+    glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, dyeArrayTex, 0, 0);
+    GLenum st = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    if (st != GL_FRAMEBUFFER_COMPLETE) { fprintf(stderr, "array FBO incomplete 0x%x\n", st); simReady = false; return; }
+
+    pSimAdvect = makeProgram("@shaders/fullscreen.vert", "shaders/sim_advect.frag");
+    pSimSplat = makeProgram("@shaders/fullscreen.vert", "shaders/sim_splat.frag", false);
+    pSimVort = makeProgram("@shaders/fullscreen.vert", "shaders/sim_vort.frag", false);
+    pSimDiv = makeProgram("@shaders/fullscreen.vert", "shaders/sim_div.frag", false);
+    pSimJacobi = makeProgram("@shaders/fullscreen.vert", "shaders/sim_jacobi.frag", false);
+    pSimGrad = makeProgram("@shaders/fullscreen.vert", "shaders/sim_grad.frag", false);
+    pSimCopy = makeProgram("@shaders/fullscreen.vert", "shaders/sim_copy.frag", false);
+
+    clearTarget(fVel[0]); clearTarget(fVel[1]);
+    clearTarget(fDye[0]); clearTarget(fDye[1]);
+    clearTarget(fP[0]); clearTarget(fP[1]);
+    glBindVertexArray(fullVAO);
+
+    auto begin = chrono::steady_clock::now();
+    int vc = 0, dc = 0, pc = 0;
+    float dt = 1.0f / 60.0f;
+
+    // --- impact frame: dye blob + radial burst + ring of alternating vortices
+    simSplat(fDye, dc, 2.0f, 0.5f, 0.5f, 0.034f, 2.4f, 0.0f);
+    simSplat(fVel, vc, 3.0f, 0.5f, 0.5f, 0.036f, 125.0f, 0.0f);
+    for (int k = 0; k < 10; k++) {
+        float a = k * (TAU_F / 10.0f) + 0.2f;
+        float px = 0.5f + 0.022f * cosf(a), py = 0.5f + 0.022f * sinf(a);
+        float sgn = (k % 2 == 0) ? 1.0f : -1.0f;
+        simSplat(fVel, vc, 1.0f, px, py, 0.040f, 520.0f * sgn, 0.0f);
+    }
+
+    int snap = 0;
+    for (int step = 0; step < SIM_STEPS; step++) {
+        // 1) advect velocity
+        {
+            int nxt = 1 - vc;
+            bindTarget(fVel[nxt]); setBlendNone(); glUseProgram(pSimAdvect);
+            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, fVel[vc].tex); set1i(pSimAdvect, "uVel", 0);
+            glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, fVel[vc].tex); set1i(pSimAdvect, "uSrc", 1);
+            set2f(pSimAdvect, "uRes", (float)SIM_N, (float)SIM_N);
+            set1f(pSimAdvect, "uDt", dt); set1f(pSimAdvect, "uDiss", 0.991f);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            vc = nxt;
+        }
+        // 2) vorticity confinement + damping
+        {
+            int nxt = 1 - vc;
+            bindTarget(fVel[nxt]); setBlendNone(); glUseProgram(pSimVort);
+            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, fVel[vc].tex); set1i(pSimVort, "uVel", 0);
+            set2f(pSimVort, "uRes", (float)SIM_N, (float)SIM_N);
+            set1f(pSimVort, "uDt", dt); set1f(pSimVort, "uEps", 1.55f); set1f(pSimVort, "uDiss", 0.995f);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            vc = nxt;
+        }
+        // 3) billowing ink puffs: dye and momentum fed along a slowly turning spiral
+        if (step < 24) {
+            for (int s = 0; s < 2; s++) {
+                float a = step * 0.62f + 0.5f + s * PI_F + 0.28f * sinf(step * 0.35f);
+                float rr = 0.020f + 0.0019f * step;
+                float px = 0.5f + rr * cosf(a), py = 0.5f + rr * sinf(a);
+                simSplat(fDye, dc, 2.0f, px, py, 0.010f, 0.105f, 0.0f);
+                float sgn = (((step + s) % 2) == 0) ? 1.0f : -1.0f;
+                simSplat(fVel, vc, 1.0f, px, py, 0.024f, 260.0f * sgn, 0.0f);
+                // outward push
+                simSplat(fVel, vc, 0.0f, px, py, 0.020f, 14.0f * cosf(a + 1.2f), 14.0f * sinf(a + 1.2f));
+            }
+        }
+        // 4) pressure projection
+        {
+            bindTarget(fDiv); setBlendNone(); glUseProgram(pSimDiv);
+            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, fVel[vc].tex); set1i(pSimDiv, "uVel", 0);
+            set2f(pSimDiv, "uRes", (float)SIM_N, (float)SIM_N);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            clearTarget(fP[0]); pc = 0;
+            for (int it = 0; it < 9; it++) {
+                int nxt = 1 - pc;
+                bindTarget(fP[nxt]); setBlendNone(); glUseProgram(pSimJacobi);
+                glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, fP[pc].tex); set1i(pSimJacobi, "uP", 0);
+                glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, fDiv.tex); set1i(pSimJacobi, "uDiv", 1);
+                set2f(pSimJacobi, "uRes", (float)SIM_N, (float)SIM_N);
+                glDrawArrays(GL_TRIANGLES, 0, 3);
+                pc = nxt;
+            }
+            int nxt = 1 - vc;
+            bindTarget(fVel[nxt]); setBlendNone(); glUseProgram(pSimGrad);
+            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, fVel[vc].tex); set1i(pSimGrad, "uVel", 0);
+            glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, fP[pc].tex); set1i(pSimGrad, "uP", 1);
+            set2f(pSimGrad, "uRes", (float)SIM_N, (float)SIM_N);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            vc = nxt;
+        }
+        // 5) advect dye with the projected velocity
+        {
+            int nxt = 1 - dc;
+            bindTarget(fDye[nxt]); setBlendNone(); glUseProgram(pSimAdvect);
+            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, fVel[vc].tex); set1i(pSimAdvect, "uVel", 0);
+            glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, fDye[dc].tex); set1i(pSimAdvect, "uSrc", 1);
+            set2f(pSimAdvect, "uRes", (float)SIM_N, (float)SIM_N);
+            set1f(pSimAdvect, "uDt", dt); set1f(pSimAdvect, "uDiss", 0.9975f);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            dc = nxt;
+        }
+        if ((step % 3) == 2 && snap < SIM_LAYERS) {
+            // snapshot: draw the current dye (may live in slot dc)
+            glBindFramebuffer(GL_FRAMEBUFFER, arrFBO);
+            glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, dyeArrayTex, 0, snap);
+            glViewport(0, 0, SIM_N, SIM_N);
+            setBlendNone(); glUseProgram(pSimCopy);
+            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, fDye[dc].tex);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            snap++;
+        }
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    auto end = chrono::steady_clock::now();
+    printf("fluid sim: %d steps, %d layers at %dx%d in %.1f s\n", SIM_STEPS, snap, SIM_N, SIM_N,
+           chrono::duration<double>(end - begin).count());
+    simReady = snap > 0;
 }
 
 // ----------------------------------------------------------------------------
@@ -560,8 +744,22 @@ void renderFrame(float t) {
     set2f(pBg, "uRes", (float)W, (float)H);
     set1f(pBg, "uT", t);
     glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, tPine.tex); set1i(pBg, "uPine", 0);
+    glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D_ARRAY, dyeArrayTex); set1i(pBg, "uDye", 1);
+    set1f(pBg, "uDyeOn", simReady ? 1.0f : 0.0f);
+    set1f(pBg, "uDyeLayers", (float)SIM_LAYERS);
     glBindVertexArray(fullVAO);
     glDrawArrays(GL_TRIANGLES, 0, 3);
+
+    // 1b) full-resolution painterly foley overlay (Act I drop/splash, etc.)
+    if (t < 3.05f) {
+        bindScene();
+        glEnable(GL_BLEND); glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        glUseProgram(pFx);
+        set2f(pFx, "uRes", (float)W, (float)H);
+        set1f(pFx, "uT", t);
+        glBindVertexArray(fullVAO);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+    }
 
     // 2) ink canvas: enso, calligraphy
     buildInkCanvas(t);
@@ -680,6 +878,7 @@ void initResources() {
     pBright = makeProgram("@shaders/fullscreen.vert", "shaders/bright.frag", false);
     pBlur = makeProgram("@shaders/fullscreen.vert", "shaders/blur.frag", false);
     pFinal = makeProgram("@shaders/fullscreen.vert", "shaders/final.frag");
+    pFx = makeProgram("@shaders/fullscreen.vert", "shaders/fx.frag");
     pBrush = makeProgram("shaders/brush.vert", "shaders/brush.frag");
     pCover = makeProgram("shaders/cover.vert", "shaders/cover.frag", false);
     pGlyph = makeProgram("shaders/glyph.vert", "shaders/glyph.frag");
@@ -778,6 +977,7 @@ int main(int argc, char** argv) {
     printf("Ink Dragon renderer: %dx%d (scale %.3f), mode=%s\n", W, H, GS, cfg.mode.c_str());
     initGL();
     initResources();
+    runFluidSim();
     vector<unsigned char> rgb;
 
     if (cfg.mode == "stills") {

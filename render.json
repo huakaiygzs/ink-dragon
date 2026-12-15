@@ -1,5 +1,6 @@
 {
   "mode": "preview",
+  "preview_mp4": false,
   "scale": 0.25,
   "fps": 60,
   "crf": 20,

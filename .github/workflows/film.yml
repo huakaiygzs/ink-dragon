@@ -43,14 +43,11 @@ jobs:
           EGL_PLATFORM: surfaceless
           LP_NUM_THREADS: '4'
         run: |
-          read -r MODE SCALE FPS CRF PRESET MAXRATE <<< "$(python3 - <<'PY'
-import json
-c = json.load(open('render.json'))
-print(c.get('mode','preview'), c.get('scale',0.25), c.get('fps',60), c.get('crf',20), c.get('preset','veryfast'), c.get('maxrate','-') or '-')
-PY
-)"
+          CONFIG=$(python3 -c "import json;c=json.load(open('render.json'));print(c.get('mode','preview'),c.get('scale',0.25),c.get('fps',60),c.get('crf',20),c.get('preset','veryfast'),c.get('maxrate','-') or '-', 1 if c.get('preview_mp4') else 0)")
+          read -r MODE SCALE FPS CRF PRESET MAXRATE PMP4 <<< "$CONFIG"
           STILLS=$(python3 -c "import json;print(','.join(str(x) for x in json.load(open('render.json')).get('stills',[])))")
-          echo "mode=$MODE scale=$SCALE fps=$FPS crf=$CRF preset=$PRESET maxrate=$MAXRATE stills=$STILLS"
+          echo "mode=$MODE scale=$SCALE fps=$FPS crf=$CRF preset=$PRESET maxrate=$MAXRATE preview_mp4=$PMP4"
+          echo "stills=$STILLS"
           rm -rf out/shots out/sheet_*.jpg out/preview.mp4 out/ink-dragon-4k60.mp4
           ./build/ink_dragon --stills "$STILLS" --outdir out/shots --scale "$SCALE"
           python3 scripts/sheet.py out/shots out
@@ -61,7 +58,7 @@ PY
             ./build/ink_dragon --video --scale "$SCALE" --fps "$FPS" --start 0 --end 20 --crf "$CRF" --preset "$PRESET" $MAXARGS --audio out/audio.wav --out "$OUT"
             ls -lh "$OUT"
             ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,nb_frames,duration,channels,sample_rate -of default=noprint_wrappers=1 "$OUT"
-          elif [ "${PREVIEW_MP4:-0}" = "1" ]; then
+          elif [ "$PMP4" = "1" ]; then
             ./build/ink_dragon --video --scale "$SCALE" --fps "$FPS" --start 0 --end 20 --crf "$CRF" --preset "$PRESET" --audio out/audio.wav --out out/preview.mp4
             ls -lh out/preview.mp4
           fi
