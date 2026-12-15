@@ -1,0 +1,30 @@
+name: probe-gl
+
+on:
+  push:
+    paths:
+      - 'src/test_gl.cpp'
+      - '.github/workflows/probe.yml'
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install render dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential libegl1-mesa-dev libgl1-mesa-dev libglew-dev libgl1-mesa-dri ffmpeg
+      - name: Build probe
+        run: g++ -O2 -std=c++17 src/test_gl.cpp -o probe -lGLEW -lEGL -lGL
+      - name: Run probe (llvmpipe)
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          GALLIUM_DRIVER: llvmpipe
+          EGL_PLATFORM: surfaceless
+          LP_NUM_THREADS: '4'
+        run: |
+          nproc
+          ./probe
