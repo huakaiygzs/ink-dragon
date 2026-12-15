@@ -189,7 +189,8 @@ vec4 headFront(vec2 q) {
     if (dHead < aa * 2.5) {
         float fillH = smoothstep(aa * 1.5, -aa * 1.5, dHead);
         float goldZone = smoothstep(0.13, 0.52, abs(q.x) * 0.92 + q.y * 0.42 + 0.10 * (fbm3(q * 5.0 + 3.0) - 0.5) * 2.0);
-        float stripe = exp(-pow(q.x / 0.105, 2.0)) * smoothstep(0.42, 0.05, q.y);
+        float sxm = q.x / 0.105;
+        float stripe = exp(-sxm * sxm) * smoothstep(0.42, 0.05, q.y);
         float gAmt = gild * goldZone * (1.0 - 0.62 * stripe);
         float edgeO;
         vec3 acol = armorColor(q, gAmt, 1.0, 2.3, aa, edgeO);
@@ -202,7 +203,8 @@ vec4 headFront(vec2 q) {
         float wmask = smoothstep(0.25, 0.17, abs(q.x)) * smoothstep(-0.03, -0.09, q.y) * smoothstep(-0.30, -0.20, q.y);
         put(C, A, fillH * wl * wmask * 0.46, vec3(0.020, 0.018, 0.016));
         // central brow ridges
-        float ridgeL = exp(-pow((abs(q.x) - 0.10 - 0.20 * smoothstep(0.15, 0.45, q.y)) / 0.045, 2.0)) * smoothstep(0.08, 0.24, q.y) * smoothstep(0.52, 0.36, q.y);
+        float rxm = (abs(q.x) - 0.10 - 0.20 * smoothstep(0.15, 0.45, q.y)) / 0.045;
+        float ridgeL = exp(-rxm * rxm) * smoothstep(0.08, 0.24, q.y) * smoothstep(0.52, 0.36, q.y);
         put(C, A, fillH * ridgeL * 0.26, vec3(0.020, 0.018, 0.016));
     }
 
@@ -473,7 +475,8 @@ vec4 headSide(vec2 q) {
     if (dHead < aa * 2.5) {
         float fillH = smoothstep(aa * 1.5, -aa * 1.5, dHead);
         float goldZone = smoothstep(0.06, 0.42, (q.y - 0.12) * 1.55 - (q.x - 0.45) * 0.55 + 0.10 * (fbm3(q * 5.0 + 3.0) - 0.5) * 2.0 + 0.22);
-        goldZone *= 1.0 - 0.55 * exp(-pow((q.y - 0.25 - 0.20 * q.x) / 0.10, 2.0)) * smoothstep(0.75, 0.25, q.x);
+        float gym = (q.y - 0.25 - 0.20 * q.x) / 0.10;
+        goldZone *= 1.0 - 0.55 * exp(-gym * gym) * smoothstep(0.75, 0.25, q.x);
         float eo;
         vec3 acol = armorColor(q, gild * goldZone, 1.05, 3.7, aa, eo);
         acol *= 0.76 + 0.32 * smoothstep(-0.22, 0.30, q.y);

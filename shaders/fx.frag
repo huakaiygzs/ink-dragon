@@ -339,7 +339,9 @@ vec4 shockwavesFx(vec2 p, float t) {
     }
     // Act V flash at entrance and exit of the body-run
     {
-        float fl = exp(-pow((t - 12.03) / 0.065, 2.0)) + 0.75 * exp(-pow((t - 14.0) / 0.075, 2.0));
+        float fa = (t - 12.03) / 0.065;
+        float fb = (t - 14.0) / 0.075;
+        float fl = exp(-fa * fa) + 0.75 * exp(-fb * fb);
         C += vec3(1.0, 0.93, 0.80) * fl * 0.42;
     }
     return vec4(C, clamp(A, 0.0, 1.0));

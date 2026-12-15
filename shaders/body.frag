@@ -85,7 +85,8 @@ void main() {
 
     // ------------------------------------------------------------------ cylindrical ink base
     float cyl = sqrt(max(0.0, 1.0 - 0.72 * t * t));
-    float sheen = exp(-pow((t - 0.16) * 2.25, 2.0)) * (0.55 + 0.45 * flowN);
+    float sheenM = (t - 0.16) * 2.25;
+    float sheen = exp(-sheenM * sheenM) * (0.55 + 0.45 * flowN);
     vec3 ink = inkBase;
     ink += vec3(0.085, 0.064, 0.038) * sheen * 0.65 * (0.35 + 0.65 * cyl);
     ink *= 0.82 + 0.34 * fineN;

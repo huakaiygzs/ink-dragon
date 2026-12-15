@@ -157,9 +157,12 @@ vec3 landscape(vec2 p, float t, float zoom, float focusY, float panX, float panY
     if (cloudAmt > 0.01) {
         float n = fbm4(vec2(p.x * 0.0017 + t * 0.022, p.y * 0.0036 - t * 0.010 + 4.0));
         float n2 = fbm3(vec2(p.x * 0.0048 - t * 0.030 + 2.0, p.y * 0.0075 + 5.0));
-        float band1 = exp(-pow((p.y - (735.0 + 150.0 * (n - 0.5))) / 200.0, 2.0));
-        float band2 = exp(-pow((p.y - (1020.0 + 260.0 * (n2 - 0.5))) / 130.0, 2.0)) * 0.55;
-        float band3 = exp(-pow((p.y - (1240.0 + 170.0 * (n - 0.5))) / 95.0, 2.0)) * 0.28;
+        float b1 = (p.y - (735.0 + 150.0 * (n - 0.5))) / 200.0;
+        float b2 = (p.y - (1020.0 + 260.0 * (n2 - 0.5))) / 130.0;
+        float b3 = (p.y - (1240.0 + 170.0 * (n - 0.5))) / 95.0;
+        float band1 = exp(-b1 * b1);
+        float band2 = exp(-b2 * b2) * 0.55;
+        float band3 = exp(-b3 * b3) * 0.28;
         float wisp = smoothstep(0.30, 0.74, n * 0.68 + n2 * 0.42);
         float ca = clamp((band1 + band2 + band3) * wisp * cloudAmt * 0.92, 0.0, 0.92);
         col = mix(col, vec3(0.958, 0.936, 0.884), ca);
