@@ -31,6 +31,8 @@ struct V2 {
     V2 operator-(V2 o) const { return V2(x - o.x, y - o.y); }
     V2 operator*(float s) const { return V2(x * s, y * s); }
     V2 operator/(float s) const { return V2(x / s, y / s); }
+    V2& operator+=(const V2& o) { x += o.x; y += o.y; return *this; }
+    V2& operator-=(const V2& o) { x -= o.x; y -= o.y; return *this; }
 };
 static inline float dot(V2 a, V2 b) { return a.x * b.x + a.y * b.y; }
 static inline float len(V2 a) { return sqrtf(dot(a, a)); }

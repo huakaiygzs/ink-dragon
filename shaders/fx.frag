@@ -151,10 +151,211 @@ vec4 act1Fx(vec2 p, float t) {
     return vec4(oc, clamp(oa, 0.0, 1.0));
 }
 
+// ===========================================================================
+// ACT II — red-crowned cranes crossing the sky
+// ===========================================================================
+float chainHelper(vec2 p, vec2 a, vec2 b, vec2 c, vec2 d, float r0, float r1) {
+    float x0 = sdCapsule(p, a, b, r0, mix(r0, r1, 0.33));
+    float x1 = sdCapsule(p, b, c, mix(r0, r1, 0.33), mix(r0, r1, 0.67));
+    float x2 = sdCapsule(p, c, d, mix(r0, r1, 0.67), r1);
+    return min(x0, min(x1, x2));
+}
+
+vec4 craneOne(vec2 p, vec2 center, float size, float rotA, float f, float alpha) {
+    vec2 q = rot(-rotA) * (p - center) / size;
+    if (q.x < -2.0 || q.x > 2.05 || q.y < -1.25 || q.y > 1.75) return vec4(0.0);
+    float aa = 1.6 / size;
+    vec3 C = vec3(0.0); float A = 0.0;
+    // ---- far wing ----
+    {
+        float tip; float dw;
+        float tt = clamp((f + 1.0) * 0.5, 0.0, 1.0);
+        vec2 sh = vec2(0.24, 0.10);
+        vec2 el = sh + vec2(-0.14, 0.30 + 0.34 * f + 0.06);
+        vec2 wr = sh + vec2(-0.56, 0.48 + 0.58 * f + 0.12);
+        vec2 tp = sh + vec2(-1.08, 0.16 + 0.94 * f + 0.10);
+        float dArm = chainHelper(q, sh, el, wr, tp, 0.135, 0.022);
+        float dFe = 1e5; float tm = 0.0;
+        for (int j = 0; j < 4; j++) {
+            float fj = float(j);
+            vec2 a = mix(wr, tp, 0.28 + 0.20 * fj);
+            vec2 b = a + vec2(-0.42 - 0.14 * fj, -0.09 - 0.05 * fj + 0.08 * f);
+            float df = sdCapsule(q, a, b, 0.064 - 0.005 * fj, 0.009);
+            dFe = min(dFe, df);
+            tm = max(tm, smoothstep(0.55, 1.0, (a.x - q.x) / max(a.x - b.x, 0.05)));
+        }
+        float d = min(dArm, dFe);
+        float fill = smoothstep(aa, -aa, d);
+        vec3 wc = mix(vec3(0.93, 0.915, 0.87), vec3(0.60, 0.59, 0.565), smoothstep(0.0, 0.9, tt));
+        wc = mix(wc, vec3(0.065, 0.06, 0.055), tm * smoothstep(0.25, 0.9, tm));
+        over(C, A, wc, fill * alpha * 0.92);
+    }
+    // ---- trailing legs ----
+    {
+        float dL = min(sdCapsule(q, vec2(-0.35, -0.04), vec2(-1.28, -0.16), 0.018, 0.012),
+                       sdCapsule(q, vec2(-0.30, -0.07), vec2(-1.15, -0.24), 0.016, 0.011));
+        over(C, A, vec3(0.075, 0.068, 0.06), smoothstep(aa, -aa, dL) * alpha * 0.9);
+        float dLf = min(sdCapsule(q, vec2(-1.28, -0.16), vec2(-1.52, -0.15), 0.011, 0.006),
+                        sdCapsule(q, vec2(-1.15, -0.24), vec2(-1.38, -0.26), 0.010, 0.006));
+        over(C, A, vec3(0.08, 0.07, 0.06), smoothstep(aa, -aa, dLf) * alpha * 0.85);
+    }
+    // ---- body ----
+    {
+        float dB = sdEllipse(q - vec2(0.0, 0.0), vec2(0.56, 0.145));
+        dB = smin(dB, sdEllipse(q - vec2(-0.36, 0.015), vec2(0.26, 0.11)), 0.08);
+        float fill = smoothstep(aa, -aa, dB);
+        vec3 bc = mix(vec3(0.86, 0.84, 0.79), vec3(0.985, 0.97, 0.93), smoothstep(-0.14, 0.08, q.y));
+        // tail plume
+        float dTail = sdCapsule(q, vec2(-0.48, 0.02), vec2(-0.86, 0.07), 0.085, 0.02);
+        over(C, A, vec3(0.08, 0.073, 0.066), smoothstep(aa, -aa, dTail) * alpha * 0.88);
+        over(C, A, bc, fill * alpha);
+    }
+    // ---- neck, head, beak, crown ----
+    {
+        float dNeck = chainHelper(q, vec2(0.36, 0.04), vec2(0.62, 0.10), vec2(0.95, 0.18), vec2(1.22, 0.215), 0.105, 0.042);
+        float fillN = smoothstep(aa, -aa, dNeck);
+        vec3 nc = mix(vec3(0.90, 0.885, 0.845), vec3(0.985, 0.97, 0.93), smoothstep(-0.02, 0.10, q.y - 0.10 * (q.x - 0.4)));
+        over(C, A, nc, fillN * alpha);
+        // black throat stripe
+        float dThroat = sdCapsule(q, vec2(0.52, 0.075), vec2(1.20, 0.175), 0.026, 0.018);
+        over(C, A, vec3(0.055, 0.052, 0.05), smoothstep(aa, -aa, dThroat) * alpha * 0.9);
+        float dHead = sdEllipse(rot(-0.10) * (q - vec2(1.30, 0.235)), vec2(0.10, 0.064));
+        over(C, A, vec3(0.985, 0.972, 0.94), smoothstep(aa, -aa, dHead) * alpha);
+        float dCrown = sdEllipse(q - vec2(1.315, 0.292), vec2(0.050, 0.028));
+        over(C, A, vec3(0.80, 0.19, 0.105), smoothstep(aa, -aa, dCrown) * alpha);
+        float dBeak = sdCapsule(q, vec2(1.385, 0.225), vec2(1.63, 0.175), 0.030, 0.005);
+        over(C, A, mix(vec3(0.72, 0.60, 0.34), vec3(0.22, 0.18, 0.12), smoothstep(1.42, 1.63, q.x)), smoothstep(aa, -aa, dBeak) * alpha);
+        float dEye = length(q - vec2(1.335, 0.25)) - 0.013;
+        over(C, A, vec3(0.03, 0.028, 0.026), smoothstep(aa, -aa, dEye) * alpha);
+    }
+    // ---- near wing ----
+    {
+        float tt = clamp((f + 1.0) * 0.5, 0.0, 1.0);
+        vec2 sh = vec2(0.10, 0.065);
+        vec2 el = sh + vec2(-0.15, 0.31 + 0.35 * f);
+        vec2 wr = sh + vec2(-0.62, 0.50 + 0.60 * f);
+        vec2 tp = sh + vec2(-1.17, 0.17 + 0.97 * f);
+        float dArm = chainHelper(q, sh, el, wr, tp, 0.155, 0.024);
+        float dFe = 1e5; float tm = 0.0;
+        for (int j = 0; j < 5; j++) {
+            float fj = float(j);
+            vec2 a = mix(wr, tp, 0.24 + 0.17 * fj);
+            vec2 b = a + vec2(-0.46 - 0.15 * fj, -0.10 - 0.055 * fj + 0.10 * f);
+            float df = sdCapsule(q, a, b, 0.070 - 0.006 * fj, 0.009);
+            dFe = min(dFe, df);
+            tm = max(tm, smoothstep(0.48, 0.95, (a.x - q.x) / max(a.x - b.x, 0.05)));
+        }
+        float d = min(dArm, dFe);
+        float fill = smoothstep(aa, -aa, d);
+        // soft shading from below for volume
+        float shade = smoothstep(-0.10, 0.16, q.y - 0.15 * (sh.x - q.x) + 0.10 * f);
+        vec3 wc = mix(vec3(0.80, 0.78, 0.735), vec3(0.992, 0.98, 0.948), shade);
+        // feather line separations
+        float fl = vnoise(vec2((q.x + 0.3 * q.y) * 9.0, (q.y - 0.3 * q.x) * 3.2));
+        wc *= 0.93 + 0.08 * fl;
+        wc = mix(wc, vec3(0.06, 0.055, 0.05), tm * 0.94);
+        over(C, A, wc, fill * alpha);
+    }
+    return vec4(C, A) * 1.0;
+}
+
+vec4 cranesFx(vec2 p, float t) {
+    vec3 C = vec3(0.0); float A = 0.0;
+    float appear = smoothstep(3.05, 3.45, t) * (1.0 - smoothstep(4.95, 5.22, t));
+    if (appear <= 0.002) return vec4(0.0);
+    for (int i = 0; i < 4; i++) {
+        float fi = float(i);
+        float dt = t - 3.15;
+        float bx = 900.0 + 170.0 * fi + dt * (555.0 + 22.0 * fi) + 36.0 * sin(dt * 0.9 + fi * 1.7);
+        float by = 1590.0 + 70.0 * sin(fi * 1.9 + 0.6) + 28.0 * sin(dt * 1.05 + fi * 1.3) + dt * 34.0 - 0.055 * (bx - 1100.0) * (1.0 + 0.12 * sin(fi * 2.2));
+        float S = 58.0 + 7.0 * sin(fi * 1.31 + 0.4);
+        float flapFreq = 3.1 + 0.25 * fi;
+        float glide = 0.62 + 0.38 * smoothstep(-0.2, 0.5, sin(dt * 1.15 + fi * 1.7));
+        float f = (0.28 + 0.62 * sin(dt * flapFreq + fi * 1.9)) * glide + 0.10;
+        float rotA = -0.07 + 0.05 * sin(dt * 0.8 + fi);
+        vec4 c = craneOne(p, vec2(bx, by), S, rotA, f, appear * (0.86 + 0.14 * (fi / 3.0)));
+        over(C, A, c.rgb / max(c.a, 1e-4), c.a);
+    }
+    return vec4(C, clamp(A, 0.0, 1.0));
+}
+
+// ===========================================================================
+// ACT III / IV / V — impact shockwaves, light bursts and speed flashes
+// ===========================================================================
+vec4 shockwavesFx(vec2 p, float t) {
+    vec3 C = vec3(0.0); float A = 0.0;
+    // Act III : ink shockwave as the dragon erupts from the valley
+    {
+        float tp = t - 4.99;
+        if (tp > 0.0 && tp < 0.95) {
+            vec2 d = p - vec2(1920.0, 960.0);
+            float r = length(d * vec2(1.0, 1.12));
+            float R = 110.0 + 1550.0 * pow(tp, 0.72);
+            float w = 16.0 + 46.0 * exp(-tp * 5.0);
+            float ang = atan(d.y, d.x);
+            float n = 0.55 + 0.45 * sin(ang * 13.0 + 1.3 * sin(ang * 4.0 + tp * 4.0));
+            float ring = smoothstep(w, 0.0, abs(r - R));
+            float al = ring * n * exp(-tp * 2.8) * smoothstep(0.0, 0.05, tp) * 0.7;
+            C += vec3(0.055, 0.046, 0.038) * al;
+            A = max(A, al * 0.9);
+            // secondary thin rings
+            for (int k = 1; k <= 2; k++) {
+                float R2 = R * (1.0 - 0.16 * float(k));
+                float r2 = smoothstep(8.0, 0.0, abs(r - R2)) * n * exp(-tp * (3.1 + 0.5 * float(k))) * 0.32;
+                C += vec3(0.08, 0.065, 0.05) * r2;
+            }
+        }
+    }
+    // Act IV : roar pulses
+    for (int i = 0; i < 3; i++) {
+        float fi = float(i);
+        float t0 = 10.53 + fi * 0.42;
+        float tp = t - t0;
+        if (tp > 0.0 && tp < 0.95) {
+            vec2 c0 = vec2(1920.0, 760.0 + fi * 40.0);
+            vec2 d = p - c0;
+            float r = length(d);
+            float R = 200.0 + 2050.0 * pow(tp, 0.76);
+            float w = 10.0 + 56.0 * exp(-tp * 4.6);
+            float ang = atan(d.y, d.x);
+            float nn = fbm3(vec2(ang * 4.0 + fi * 2.0, r * 0.0030 - tp * 1.5));
+            float broken = smoothstep(0.28, 0.65, nn + 0.25 * sin(ang * 9.0 + fi * 1.7));
+            float ring = smoothstep(w, 0.0, abs(r - R));
+            float fade = exp(-tp * 2.6) * smoothstep(0.0, 0.025, tp);
+            float a = ring * (0.35 + 0.65 * broken) * fade;
+            // hot inner rim + soft outer glow
+            C += vec3(1.0, 0.86, 0.62) * a * 0.58;
+            C += vec3(1.0, 0.72, 0.34) * smoothstep(w * 2.7, 0.0, abs(r - R)) * fade * 0.18;
+            float R2 = R * 0.87;
+            C += vec3(1.0, 0.90, 0.72) * smoothstep(6.0, 0.0, abs(r - R2)) * fade * 0.26 * (0.4 + 0.6 * broken);
+            A = max(A, a * 0.30);
+            // radial light streaks for the main blast
+            if (i == 0 && tp < 0.55) {
+                float st = pow(abs(sin(ang * 16.0 + 2.0 * nn + tp * 3.0)), 26.0);
+                float sl = st * smoothstep(350.0, 900.0, r) * (1.0 - smoothstep(900.0, 2200.0, r)) * exp(-tp * 5.5);
+                C += vec3(1.0, 0.82, 0.6) * sl * 0.35;
+            }
+        }
+    }
+    // Act V flash at entrance and exit of the body-run
+    {
+        float fl = exp(-pow((t - 12.03) / 0.065, 2.0)) + 0.75 * exp(-pow((t - 14.0) / 0.075, 2.0));
+        C += vec3(1.0, 0.93, 0.80) * fl * 0.42;
+    }
+    return vec4(C, clamp(A, 0.0, 1.0));
+}
+
 void main() {
     vec2 p = gl_FragCoord.xy / uRes * vec2(3840.0, 2160.0);
     float t = uT;
     vec4 res = vec4(0.0);
-    if (t < 3.05) res = act1Fx(p, t);
+    if (t < 3.05) {
+        res = act1Fx(p, t);
+    } else if (t < 5.35) {
+        res = cranesFx(p, t);
+    }
+    vec4 sw = shockwavesFx(p, t);
+    res.rgb += sw.rgb + sw.a * vec3(0.0);
+    res.a = max(res.a, sw.a);
     fragColor = res;
 }
