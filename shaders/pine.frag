@@ -1,4 +1,3 @@
-#version 330 core
 in vec2 vUv;
 out vec4 fragColor;
 float h11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }

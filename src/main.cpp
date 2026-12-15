@@ -68,6 +68,7 @@ struct Target { GLuint fbo = 0, tex = 0; int w = 0, h = 0; };
 // programs
 GLuint pBg = 0, pPine = 0, pBright = 0, pBlur = 0, pFinal = 0, pFx = 0;
 GLuint pBrush = 0, pCover = 0, pGlyph = 0, pSeal = 0, pInkComp = 0;
+GLuint pParticles = 0, pBody = 0, pHeadFull = 0, pHeadQuad = 0, pHeadComp = 0;
 
 // VAOs / VBOs
 GLuint fullVAO = 0;
@@ -76,9 +77,13 @@ GLuint coverVAO = 0, coverVBO = 0;
 GLuint sealVAO = 0, sealVBO = 0;
 GLuint inkQuadVAO = 0, inkQuadVBO = 0;
 GLuint glyphVAO[2] = {0, 0}, glyphVBO[2] = {0, 0};
+GLuint bodyVAO = 0, bodyVBO = 0;
+GLuint headQuadVAO = 0, headQuadVBO = 0;
+GLuint headCompVAO = 0, headCompVBO = 0;
+int HR = 0;
 
 // targets
-Target tScene, tOut, tBrightA, tBrightB, tInk, tCover, tPine;
+Target tScene, tOut, tBrightA, tBrightB, tInk, tCover, tPine, tHead;
 GLuint glyphTex[2] = {0, 0};
 float glyphBox[2] = {660.0f, 730.0f};
 V2 glyphCenter[2] = {V2(1004.0f, 1338.0f), V2(1024.0f, 752.0f)};
@@ -735,6 +740,347 @@ void generatePineSprite() {
 }
 
 // ----------------------------------------------------------------------------
+// particles
+// ----------------------------------------------------------------------------
+void drawParticles(int mode, int count, float t, V2 origin, float t0, float life, float seed, float goldMix, float speed, float alphaMul, bool additive) {
+    bindScene();
+    glEnable(GL_BLEND);
+    glBlendEquation(GL_FUNC_ADD);
+    if (additive) glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+    else glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glEnable(GL_PROGRAM_POINT_SIZE);
+    glUseProgram(pParticles);
+    set1f(pParticles, "uT", t);
+    set1f(pParticles, "uMode", (float)mode);
+    set1f(pParticles, "uPxScale", GS);
+    set2f(pParticles, "uOrigin", origin.x, origin.y);
+    set1f(pParticles, "uT0", t0);
+    set1f(pParticles, "uLife", life);
+    set1f(pParticles, "uSeed", seed);
+    set1f(pParticles, "uGoldMix", goldMix);
+    set1f(pParticles, "uSpeed", speed);
+    set1f(pParticles, "uAlphaMul", alphaMul);
+    glBindVertexArray(fullVAO);
+    glDrawArrays(GL_POINTS, 0, count);
+}
+
+// ----------------------------------------------------------------------------
+// dragon body ribbon + heads
+// ----------------------------------------------------------------------------
+struct BodyParams {
+    float reveal = 1.1f;
+    float gildFront = -0.2f;
+    float dissolve = 0.0f;
+    float scaleRows = 34.0f;
+    float scaleCols = 6.0f;
+    float ridge = 1.0f;
+    float halo = 1.0f;
+    float alpha = 1.0f;
+    float seed = 2.0f;
+    float gloss = 0.5f;
+};
+
+void drawBodyRibbon(const vector<V2>& P, const vector<float>& Z, const vector<float>& W, float normalSign, const BodyParams& pr, float t, float ridgeScale = 1.0f) {
+    int NS = (int)P.size() - 1;
+    if (NS < 3) return;
+    vector<V2> N(NS + 1);
+    for (int i = 0; i <= NS; i++) {
+        int a = max(0, i - 1), b = min(NS, i + 1);
+        V2 tan = norm(P[b] - P[a]);
+        N[i] = V2(-tan.y, tan.x) * normalSign;
+    }
+    int chunk = 9;
+    int nChunks = (NS + chunk - 1) / chunk;
+    struct Ch { int a, b, idx; float z; };
+    vector<Ch> chs;
+    for (int c = 0; c < nChunks; c++) {
+        int a = c * chunk, b = min(NS, a + chunk);
+        float z = 0;
+        if ((int)Z.size() > 0) { for (int i = a; i < b; i++) z += Z[i]; z /= (float)max(1, b - a); }
+        chs.push_back({a, b, c, z});
+    }
+    stable_sort(chs.begin(), chs.end(), [](const Ch& x, const Ch& y) { return x.z < y.z; });
+
+    vector<float> verts;
+    verts.reserve((size_t)(NS + nChunks + 2) * 2 * 4);
+    struct Rng { int start, count; };
+    vector<Rng> rngs;
+    const float tMin = -1.18f, tMax = 1.50f;
+    for (const Ch& c : chs) {
+        rngs.push_back({(int)(verts.size() / 4), (c.b - c.a + 1) * 2});
+        for (int i = c.a; i <= c.b; i++) {
+            float u = (float)i / (float)NS;
+            V2 p0 = P[i] + N[i] * (W[i] * tMin);
+            V2 p1 = P[i] + N[i] * (W[i] * tMax);
+            verts.push_back(p0.x); verts.push_back(p0.y); verts.push_back(u); verts.push_back(tMin);
+            verts.push_back(p1.x); verts.push_back(p1.y); verts.push_back(u); verts.push_back(tMax);
+        }
+    }
+    bindScene();
+    glEnable(GL_BLEND); glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glUseProgram(pBody);
+    set1f(pBody, "uT", t);
+    set1f(pBody, "uReveal", pr.reveal);
+    set1f(pBody, "uGildFront", pr.gildFront);
+    set1f(pBody, "uDissolve", pr.dissolve);
+    set1f(pBody, "uScaleRows", pr.scaleRows);
+    set1f(pBody, "uScaleCols", pr.scaleCols);
+    set1f(pBody, "uRidge", pr.ridge);
+    set1f(pBody, "uHalo", pr.halo);
+    set1f(pBody, "uAlpha", pr.alpha);
+    set1f(pBody, "uSeed", pr.seed);
+    set1f(pBody, "uGloss", pr.gloss);
+    glBindVertexArray(bodyVAO);
+    glBindBuffer(GL_ARRAY_BUFFER, bodyVBO);
+    glBufferData(GL_ARRAY_BUFFER, verts.size() * sizeof(float), verts.data(), GL_STREAM_DRAW);
+    for (const Rng& r : rngs) glDrawArrays(GL_TRIANGLE_STRIP, r.start, r.count);
+}
+
+void drawHeadSide(V2 pos, float scale, float rotA, float t, float jaw, float eye, float gild, float alpha) {
+    if (alpha <= 0.005f) return;
+    const float xMin = -1.30f, xMax = 1.42f, yMin = -1.06f, yMax = 1.18f;
+    V2 lc[4] = { V2(xMin, yMin), V2(xMax, yMin), V2(xMax, yMax), V2(xMin, yMax) };
+    int idx[6] = {0, 1, 2, 0, 2, 3};
+    float v[24];
+    for (int k = 0; k < 6; k++) {
+        V2 l = lc[idx[k]];
+        V2 p = pos + rot2(l * scale, rotA);
+        v[k * 4 + 0] = p.x; v[k * 4 + 1] = p.y; v[k * 4 + 2] = l.x; v[k * 4 + 3] = l.y;
+    }
+    bindScene();
+    glEnable(GL_BLEND); glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    glUseProgram(pHeadQuad);
+    set1f(pHeadQuad, "uT", t);
+    set1f(pHeadQuad, "uJaw", jaw);
+    set1f(pHeadQuad, "uEye", eye);
+    set1f(pHeadQuad, "uGild", gild);
+    set1f(pHeadQuad, "uAlpha", alpha);
+    set1f(pHeadQuad, "uAA", 1.15f / max(0.5f, scale * GS));
+    set1f(pHeadQuad, "uMode", 1.0f);
+    glBindVertexArray(headQuadVAO);
+    glBindBuffer(GL_ARRAY_BUFFER, headQuadVBO);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(v), v, GL_STREAM_DRAW);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+}
+
+void renderHeadFront(float t, float jaw, float eye, float gild) {
+    HR = tHead.w;
+    bindTarget(tHead);
+    setBlendNone();
+    glClearColor(0, 0, 0, 0); glClear(GL_COLOR_BUFFER_BIT);
+    glUseProgram(pHeadFull);
+    set1f(pHeadFull, "uSpan", 1.38f);
+    set1f(pHeadFull, "uAA", 2.76f / (float)HR);
+    set1f(pHeadFull, "uT", t);
+    set1f(pHeadFull, "uJaw", jaw);
+    set1f(pHeadFull, "uEye", eye);
+    set1f(pHeadFull, "uGild", gild);
+    set1f(pHeadFull, "uAlpha", 1.0f);
+    set1f(pHeadFull, "uMode", 0.0f);
+    glBindVertexArray(fullVAO);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+}
+
+void compositeHeadFront(V2 center, float scale, float rotA, float alpha) {
+    const float sp = 1.38f;
+    V2 lc[4] = { V2(-sp, -sp), V2(sp, -sp), V2(sp, sp), V2(-sp, sp) };
+    float uv[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+    int idx[6] = {0, 1, 2, 0, 2, 3};
+    float v[24];
+    for (int k = 0; k < 6; k++) {
+        int j = idx[k];
+        V2 p = center + rot2(lc[j] * scale, rotA);
+        v[k * 4 + 0] = p.x; v[k * 4 + 1] = p.y; v[k * 4 + 2] = uv[j][0]; v[k * 4 + 3] = uv[j][1];
+    }
+    bindScene();
+    glEnable(GL_BLEND); glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    glUseProgram(pHeadComp);
+    glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, tHead.tex); set1i(pHeadComp, "uTex", 0);
+    set1f(pHeadComp, "uAlpha", alpha);
+    glBindVertexArray(headCompVAO);
+    glBindBuffer(GL_ARRAY_BUFFER, headCompVBO);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(v), v, GL_STREAM_DRAW);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+}
+
+// ----------------------------------------------------------------------------
+// dragon choreography per act
+// ----------------------------------------------------------------------------
+void act3Dragon(float t) {
+    float alpha = smoothstep(5.04f, 5.26f, t);
+    if (alpha <= 0.002f) return;
+    const int NS = 170;
+    vector<V2> P(NS + 1);
+    vector<float> Z(NS + 1), W(NS + 1);
+    float rise = 1.0f - smoothstep(5.15f, 6.35f, t);
+    float camX = 60.0f * (t - 5.0f) / 3.0f;
+    float camY = 55.0f * (t - 5.0f) / 3.0f;
+    V2 headTan(1, 0);
+    for (int i = 0; i <= NS; i++) {
+        float u = (float)i / (float)NS;
+        float x = 1080.0f + 1380.0f * u + 190.0f * sinf(u * TAU_F * 1.12f + 0.3f) - 90.0f * sinf(u * PI_F);
+        float y = 1000.0f + 560.0f * u + 230.0f * sinf(u * TAU_F * 1.22f - 0.5f) + 170.0f * sinf(u * PI_F);
+        float dxdu = 1380.0f + 190.0f * TAU_F * 1.12f * cosf(u * TAU_F * 1.12f + 0.3f) - 90.0f * PI_F * cosf(u * PI_F);
+        float dydu = 560.0f + 230.0f * TAU_F * 1.22f * cosf(u * TAU_F * 1.22f - 0.5f) + 170.0f * PI_F * cosf(u * PI_F);
+        V2 tan = norm(V2(dxdu, dydu));
+        V2 nrm(-tan.y, tan.x);
+        float wave = 84.0f * sinf(u * TAU_F * 2.04f - (t - 5.0f) * 3.0f + 0.7f) * smoothstep(0.04f, 0.36f, u) * (0.55f + 0.45f * u);
+        V2 pos = V2(x, y) + nrm * wave;
+        pos.x += camX - 110.0f * rise;
+        pos.y += camY - 360.0f * rise;
+        P[i] = pos;
+        Z[i] = 46.0f * sinf(u * TAU_F * 1.3f + 0.4f - (t - 5.0f) * 0.8f);
+        W[i] = 78.0f * (0.10f + 0.90f * powf(u, 0.60f)) * (0.90f + 0.16f * sinf(u * PI_F)) * (1.0f - 0.10f * smoothstep(0.80f, 1.0f, u));
+        if (i == NS) headTan = norm(P[NS] - P[NS - 2]);
+    }
+    BodyParams bp;
+    bp.reveal = 0.10f + 1.05f * smoothstep(5.10f, 5.96f, t);
+    bp.gildFront = lerpf(1.10f, -0.15f, smoothstep(5.36f, 7.42f, t));
+    bp.dissolve = 0.0f;
+    bp.scaleRows = 33.0f; bp.scaleCols = 6.0f; bp.ridge = 1.0f; bp.halo = 1.05f;
+    bp.alpha = alpha;
+    bp.seed = 2.1f;
+    bp.gloss = 0.55f + 0.40f * smoothstep(5.8f, 6.7f, t);
+    drawBodyRibbon(P, Z, W, 1.0f, bp, t);
+
+    float S = 228.0f;
+    float rotA = atan2f(headTan.y, headTan.x);
+    V2 hc = P[NS] + rot2(V2(0.12f, -0.04f) * S, rotA);
+    float headAlpha = smoothstep(5.14f, 5.52f, t);
+    float headGild = smoothstep(5.34f, 6.25f, t);
+    float headEye = 0.12f + 0.88f * smoothstep(5.80f, 6.38f, t);
+    float jaw = 0.16f + 0.11f * sinf(t * 3.0f + 0.4f) + 0.05f * smoothstep(6.1f, 7.6f, t);
+    drawHeadSide(hc, S, rotA, t, jaw, headEye, headGild, headAlpha);
+}
+
+void act4Dragon(float t) {
+    float app = smoothstep(8.64f, 9.02f, t);
+    if (app <= 0.002f) return;
+    float grow = smoothstep(8.78f, 10.12f, t);
+    float sc = 82.0f * powf(1020.0f / 82.0f, grow);
+    sc += 44.0f * smoothstep(10.20f, 11.72f, t) + 560.0f * smoothstep(11.80f, 12.02f, t);
+    float dts = max(0.0f, t - 8.8f);
+    float cx = 1920.0f + 34.0f * sinf(dts * 0.85f) * expf(-dts * 0.55f);
+    float cy = 1130.0f - 44.0f * smoothstep(8.9f, 10.2f, t) + 18.0f * sinf(dts * 0.7f + 0.8f) * expf(-dts * 0.5f);
+    float roll = 0.030f * sinf(dts * 1.05f + 0.4f) * expf(-dts * 0.38f);
+
+    // trailing serpentine body in the clouds behind the approaching head
+    float bodyAlpha = smoothstep(8.68f, 9.0f, t) * (1.0f - smoothstep(10.02f, 10.36f, t)) * 0.97f;
+    if (bodyAlpha > 0.003f) {
+        const int NS = 130;
+        vector<V2> P(NS + 1);
+        vector<float> Z(NS + 1), W(NS + 1);
+        float spread = 0.42f + 0.58f * smoothstep(8.86f, 10.05f, t);
+        for (int i = 0; i <= NS; i++) {
+            float u = (float)i / (float)NS;
+            float tl = 1.0f - u;
+            float bx = cx + sinf(tl * 6.0f + t * 1.75f + 0.3f) * (150.0f + 560.0f * tl) * spread * (0.35f + 0.65f * tl) - 120.0f * tl;
+            float by = cy + 30.0f + tl * (240.0f + 520.0f * sinf(tl * 4.4f + t * 1.35f + 1.2f) * spread) + 170.0f * tl * tl;
+            P[i] = V2(bx, by);
+            Z[i] = 30.0f * sinf(tl * 7.0f + 0.2f);
+            W[i] = 66.0f * (0.12f + 0.88f * powf(u, 0.60f)) * (0.90f + 0.15f * sinf(u * PI_F));
+        }
+        BodyParams bp;
+        bp.reveal = 1.1f; bp.gildFront = -0.2f; bp.dissolve = 0.0f;
+        bp.scaleRows = 32.0f; bp.scaleCols = 6.0f; bp.ridge = 1.0f; bp.halo = 1.0f;
+        bp.alpha = bodyAlpha; bp.seed = 4.2f; bp.gloss = 0.8f;
+        drawBodyRibbon(P, Z, W, 1.0f, bp, t);
+    }
+
+    float jaw = 0.05f + 0.04f * sinf(t * 2.3f);
+    jaw = max(jaw, 0.10f + smoothstep(10.26f, 10.72f, t) * (0.80f + 0.13f * sinf((t - 10.72f) * 9.2f)) * (1.0f - 0.22f * smoothstep(11.66f, 11.96f, t)));
+    float eye = 0.10f + 0.90f * smoothstep(9.32f, 10.12f, t);
+    if (t > 9.95f && t < 10.45f) eye *= 0.86f + 0.14f * sinf(t * 26.0f);
+    float gild = smoothstep(8.82f, 9.62f, t);
+
+    renderHeadFront(t, clampf(jaw, 0.0f, 1.0f), clampf(eye, 0.0f, 1.0f), gild);
+    compositeHeadFront(V2(cx, cy), sc, roll, app);
+}
+
+void act5Dragon(float t) {
+    float alpha = smoothstep(12.0f, 12.09f, t) * (1.0f - smoothstep(13.84f, 14.04f, t));
+    if (alpha <= 0.002f) return;
+    const int NS = 200;
+    vector<V2> P(NS + 1);
+    vector<float> Z(NS + 1), W(NS + 1);
+    float ph = t - 12.0f;
+    for (int i = 0; i <= NS; i++) {
+        float u = (float)i / (float)NS;
+        float x = 1920.0f + 770.0f * sinf(u * 7.0f + 0.5f + ph * 1.12f) + 190.0f * sinf(u * 14.5f - ph * 1.85f + 0.6f);
+        float y = 1080.0f + 720.0f * sinf(u * 5.6f + 1.2f + ph * 0.92f) - 120.0f * sinf(u * 12.5f + ph * 1.45f);
+        P[i] = V2(x, y);
+        Z[i] = 1.4f * sinf(u * TAU_F * 1.08f + ph * 0.35f);
+        W[i] = 335.0f * (0.80f + 0.22f * sinf(u * 9.0f - ph * 1.9f + 1.0f)) * (0.90f + 0.10f * sinf(u * 23.0f + 0.7f));
+    }
+    BodyParams bp;
+    bp.reveal = 1.1f; bp.gildFront = -0.25f; bp.dissolve = 0.0f;
+    bp.scaleRows = 44.0f; bp.scaleCols = 6.2f; bp.ridge = 0.95f; bp.halo = 1.25f;
+    bp.alpha = alpha; bp.seed = 5.6f;
+    bp.gloss = 1.05f + 0.35f * sinf(ph * 3.0f);
+    drawBodyRibbon(P, Z, W, 1.0f, bp, t);
+}
+
+void ensoRaw(float u, float& ang, float& R) {
+    ang = 2.42f - u * TAU_F * 0.983f;
+    R = 690.0f + 12.0f * sinf(u * PI_F * 1.3f + 0.4f) + 7.0f * sinf(u * TAU_F * 2.3f + 1.0f) + 15.0f * u;
+}
+
+void ensoDragonPoint(float u, float pD, float loose, float scG, V2& out) {
+    float pu = pD - (1.0f - u) * 0.80f;
+    float ang, R;
+    ensoRaw(pu, ang, R);
+    V2 dir(cosf(ang), sinf(ang));
+    float radMul = 1.0f + loose * (0.05f + 0.20f * sinf(pu * TAU_F * 1.05f + 0.4f) - 0.08f * (1.0f - u));
+    V2 p = V2(1950.0f, 1035.0f) + dir * (R * radMul);
+    p += V2(120.0f * sinf(pu * TAU_F * 0.85f + 0.8f), 112.0f * sinf(pu * TAU_F * 1.02f + 0.2f) + 66.0f * sinf(pu * TAU_F * 1.40f + 1.7f)) * loose;
+    out = V2(1950.0f, 1035.0f) + (p - V2(1950.0f, 1035.0f)) * scG;
+}
+
+void act6Dragon(float t, bool drawBody, bool drawHead) {
+    float app = smoothstep(13.94f, 14.22f, t);
+    if (app <= 0.002f) return;
+    float pe = ensoProgress(t);
+    float pre = 1.0f - smoothstep(14.12f, 15.18f, t);
+    float pD = pe - 0.42f * pre;
+    float loose = 1.0f - smoothstep(14.05f, 15.16f, t);
+    float scG = 0.84f + 0.16f * smoothstep(13.98f, 15.12f, t);
+    float dissolve = smoothstep(15.28f, 16.90f, t);
+
+    if (drawBody) {
+        const int NS = 170;
+        vector<V2> P(NS + 1);
+        vector<float> Z(NS + 1), W(NS + 1);
+        for (int i = 0; i <= NS; i++) {
+            float u = (float)i / (float)NS;
+            ensoDragonPoint(u, pD, loose, scG, P[i]);
+            Z[i] = 0.55f * sinf(u * TAU_F * 1.02f + 0.5f);
+            W[i] = 50.0f * scG * (0.10f + 0.90f * powf(u, 0.60f)) * (0.93f + 0.12f * sinf(u * PI_F)) * (1.0f - 0.08f * smoothstep(0.80f, 1.0f, u));
+        }
+        BodyParams bp;
+        bp.reveal = 1.1f; bp.gildFront = -0.25f; bp.dissolve = dissolve;
+        bp.scaleRows = 25.0f; bp.scaleCols = 5.6f; bp.ridge = 1.0f; bp.halo = 1.05f;
+        bp.alpha = app * 0.98f; bp.seed = 6.6f; bp.gloss = 0.42f + 0.20f * sinf(t * 3.0f);
+        drawBodyRibbon(P, Z, W, 1.0f, bp, t);
+    }
+    if (drawHead) {
+        float hDiss = smoothstep(0.0f, 0.16f, dissolve);
+        float headAlpha = app * (1.0f - hDiss);
+        if (headAlpha > 0.01f) {
+            V2 p0, p1;
+            ensoDragonPoint(1.0f, pD, loose, scG, p0);
+            ensoDragonPoint(0.965f, pD, loose, scG, p1);
+            V2 tan = norm(p0 - p1);
+            float rotA = atan2f(tan.y, tan.x);
+            float S = 95.0f * scG;
+            V2 hc = p0 + rot2(V2(0.12f, -0.04f) * S, rotA);
+            float jaw = 0.20f + 0.16f * sinf(t * 3.2f + 0.3f);
+            float eye = 0.88f + 0.08f * sinf(t * 4.0f);
+            drawHeadSide(hc, S, rotA, t, jaw, eye, 1.0f, headAlpha);
+        }
+    }
+}
+
+// ----------------------------------------------------------------------------
 // render a frame
 // ----------------------------------------------------------------------------
 void renderFrame(float t) {
@@ -751,22 +1097,52 @@ void renderFrame(float t) {
     glBindVertexArray(fullVAO);
     glDrawArrays(GL_TRIANGLES, 0, 3);
 
-    // 1b) full-resolution painterly foley overlay (Act I drop/splash, etc.)
-    if (t < 3.05f) {
-        bindScene();
-        glEnable(GL_BLEND); glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-        glUseProgram(pFx);
-        set2f(pFx, "uRes", (float)W, (float)H);
-        set1f(pFx, "uT", t);
-        glBindVertexArray(fullVAO);
-        glDrawArrays(GL_TRIANGLES, 0, 3);
+    // 1b) full-resolution painterly overlay pass (Act I drop/splash; cranes and shockwaves later)
+    bindScene();
+    glEnable(GL_BLEND); glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    glUseProgram(pFx);
+    set2f(pFx, "uRes", (float)W, (float)H);
+    set1f(pFx, "uT", t);
+    glBindVertexArray(fullVAO);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+
+    // 2) particles that live behind the calligraphy / dragon
+    if (t > 2.40f && t < 5.06f) {
+        drawParticles(0, 180000, t, V2(1920, 1170), 2.5f, 1.0f, 3.1f, 0.0f, 1.0f, 1.0f, false);
+    }
+    if (t > 4.94f && t < 6.55f) {
+        drawParticles(1, 48000, t, V2(1920, 930), 4.98f, 1.35f, 12.3f, 0.16f, 1.0f, 1.0f, false);
+    }
+    if (t > 15.16f && t < 17.08f) {
+        drawParticles(6, 22000, t, V2(0, 0), 15.25f, 1.60f, 8.1f, 0.0f, 1.0f, 1.0f, false);
     }
 
-    // 2) ink canvas: enso, calligraphy
+    // 3) ink canvas: enso and calligraphy sit beneath the still-living dragon
     buildInkCanvas(t);
-
-    // 3) overlays: fx, particles, dragon, ink composite, seal (to be extended)
     compositeInk(t);
+
+    // 4) dragons
+    if (t >= 5.02f && t < 8.40f) act3Dragon(t);
+    if (t >= 8.62f && t < 12.05f) act4Dragon(t);
+    if (t >= 11.99f && t < 14.06f) act5Dragon(t);
+    if (t >= 13.92f && t < 17.10f) act6Dragon(t, true, true);
+
+    // 5) particles in front of the dragon
+    if (t > 5.4f && t < 8.08f) {
+        drawParticles(2, 26000, t, V2(0, 0), 0.0f, 1.0f, 2.4f, 0.0f, 1.0f, 1.0f, true);
+    }
+    if (t > 10.44f && t < 12.12f) {
+        drawParticles(3, 60000, t, V2(1920, 930), 10.50f, 1.50f, 21.7f, 0.0f, 1.0f, 1.0f, true);
+        drawParticles(1, 24000, t, V2(1920, 830), 10.52f, 1.45f, 17.1f, 0.28f, 1.18f, 1.0f, false);
+    }
+    if (t > 15.16f && t < 17.08f) {
+        drawParticles(4, 46000, t, V2(0, 0), 15.25f, 1.60f, 9.3f, 0.0f, 1.0f, 1.0f, true);
+    }
+    if (t > 16.84f) {
+        drawParticles(5, 6500, t, V2(0, 0), 0.0f, 1.0f, 31.1f, 0.0f, 1.0f, 1.0f, true);
+    }
+
+    // 6) cinnabar seal last, as on a finished scroll
     drawSeal(t);
 
     // 4) bloom
@@ -872,6 +1248,8 @@ void initResources() {
     CS = max(128, (int)lroundf(2048.0f * GS));
     tInk = makeTarget(CS, CS);
     tCover = makeTarget(CS, CS);
+    HR = max(256, (int)lroundf(2560.0f * GS));
+    tHead = makeTarget(HR, HR);
 
     // programs
     pBg = makeProgram("@shaders/fullscreen.vert", "shaders/bg.frag");
@@ -885,6 +1263,11 @@ void initResources() {
     pGlyph = makeProgram("shaders/glyph.vert", "shaders/glyph.frag");
     pSeal = makeProgram("shaders/seal.vert", "shaders/seal.frag");
     pInkComp = makeProgram("shaders/pagequad.vert", "shaders/inkcomp.frag", false);
+    pParticles = makeProgram("shaders/particles.vert", "shaders/particles.frag", false);
+    pBody = makeProgram("shaders/body.vert", "shaders/body.frag");
+    pHeadFull = makeProgram("shaders/headfull.vert", "shaders/head.frag");
+    pHeadQuad = makeProgram("shaders/headquad.vert", "shaders/head.frag");
+    pHeadComp = makeProgram("shaders/pagequad.vert", "shaders/headcomp.frag", false);
 
     // brush VAO: pos(2), u(1), t(1)
     glGenVertexArrays(1, &brushVAO);
@@ -920,8 +1303,7 @@ void initResources() {
     glEnableVertexAttribArray(1); glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)(2 * sizeof(float)));
 
     // glyph quads
-    loadFont();
-    for (int ci = 0; ci < 2; ci++) {
+    loadFont();    for (int ci = 0; ci < 2; ci++) {
         float half = glyphBox[ci] * 0.5f;
         V2 c = glyphCenter[ci];
         float v[6 * 4] = {
@@ -941,6 +1323,31 @@ void initResources() {
         glEnableVertexAttribArray(1); glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)(2 * sizeof(float)));
     }
 
+    // body ribbon VAO: page pos(2), ut(2)
+    glGenVertexArrays(1, &bodyVAO);
+    glBindVertexArray(bodyVAO);
+    glGenBuffers(1, &bodyVBO);
+    glBindBuffer(GL_ARRAY_BUFFER, bodyVBO);
+    glEnableVertexAttribArray(0); glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)0);
+    glEnableVertexAttribArray(1); glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)(2 * sizeof(float)));
+
+    // side head quad VAO: page pos(2), local q(2)
+    glGenVertexArrays(1, &headQuadVAO);
+    glBindVertexArray(headQuadVAO);
+    glGenBuffers(1, &headQuadVBO);
+    glBindBuffer(GL_ARRAY_BUFFER, headQuadVBO);
+    glEnableVertexAttribArray(0); glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)0);
+    glEnableVertexAttribArray(1); glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)(2 * sizeof(float)));
+
+    // front head composite quad VAO: page pos(2), uv(2)
+    glGenVertexArrays(1, &headCompVAO);
+    glBindVertexArray(headCompVAO);
+    glGenBuffers(1, &headCompVBO);
+    glBindBuffer(GL_ARRAY_BUFFER, headCompVBO);
+    glEnableVertexAttribArray(0); glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)0);
+    glEnableVertexAttribArray(1); glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)(2 * sizeof(float)));
+
+    glEnable(GL_PROGRAM_POINT_SIZE);
     initStrokes();
     generatePineSprite();
     glBindVertexArray(0);
