@@ -259,17 +259,12 @@ vec4 headFront(vec2 q) {
         drawGoldChain(C, A, q, vec2(s * 0.19, 0.43), vec2(s * 0.23, 0.46), vec2(s * 0.27, 0.50), vec2(s * 0.28, 0.54), 0.104, 0.080, gild, aa, 9.2 + k, 0.03);
     }
 
-    // ---------------- ears ----------------
+    // ---------------- temple tufts tucked behind the antler roots ----------------
     for (int k = 0; k < 2; k++) {
         float s = (k == 0) ? -1.0 : 1.0;
-        vec2 eq = rot(-s * 0.80) * (q - vec2(s * 0.57, 0.29));
-        float dEar = sdEllipse(eq, vec2(0.115, 0.052));
-        if (dEar < aa * 2.0) {
-            vec3 ec = mix(mix(inkCol, vec3(0.15, 0.115, 0.075), 0.5), goldM(0.66, 0.20), gild * 0.58);
-            put(C, A, smoothstep(aa * 1.4, -aa * 1.4, dEar), ec);
-            float dIn = sdEllipse(eq - vec2(0.022, 0.0), vec2(0.068, 0.024));
-            put(C, A, smoothstep(aa * 1.2, -aa * 1.2, dIn) * 0.72, vec3(0.028, 0.024, 0.022));
-        }
+        float sw = sin(T * 2.7 + s * 1.1 + 0.4);
+        drawLock(C, A, q, vec2(s * 0.46, 0.33), vec2(s * 0.58, 0.39 + 0.010 * sw), vec2(s * 0.69, 0.35 + 0.025 * sw), vec2(s * 0.78, 0.26 + 0.035 * sw),
+                 0.060, 0.008, inkCol, gGold, gild * 0.34, aa, 5.0 + s * 1.2);
     }
 
     // ---------------- head mass ----------------
@@ -309,15 +304,14 @@ vec4 headFront(vec2 q) {
 
     // small cinnabar flame mark on the forehead
     {
-        vec2 sg = q - vec2(0.0, 0.335);
-        float dSg = sdEllipse(sg, vec2(0.022, 0.052));
-        float dW1 = sdCapsule(sg, vec2(-0.020, 0.012), vec2(-0.058, 0.052), 0.014, 0.004);
-        float dW2 = sdCapsule(sg, vec2(0.020, 0.012), vec2(0.058, 0.052), 0.014, 0.004);
-        float fillS = max(smoothstep(aa * 1.4, -aa * 1.4, min(dSg, min(dW1, dW2))), 0.0);
+        vec2 sg = q - vec2(0.0, 0.345);
+        float dSg = sdEllipse(sg, vec2(0.021, 0.048));
+        dSg = min(dSg, sdCapsule(sg, vec2(0.0, 0.030), vec2(0.0, 0.082), 0.019, 0.003));
+        float fillS = smoothstep(aa * 1.4, -aa * 1.4, dSg);
         float pulse = 0.75 + 0.25 * sin(T * 3.1);
-        vec3 sc = mix(vec3(0.52, 0.09, 0.05), vec3(1.0, 0.52, 0.18), 0.18 + 0.48 * eye + 0.20 * pulse);
-        put(C, A, fillS, sc);
-        C += vec3(0.9, 0.30, 0.09) * exp(-length(sg * vec2(1.0, 0.7)) * 11.0) * (0.08 + 0.22 * eye) * gild;
+        vec3 sc = mix(vec3(0.44, 0.075, 0.048), vec3(0.86, 0.27, 0.11), 0.20 + 0.42 * eye + 0.22 * pulse);
+        put(C, A, fillS * 0.96, sc);
+        C += vec3(0.80, 0.25, 0.07) * exp(-length(sg * vec2(1.0, 0.7)) * 11.0) * (0.05 + 0.16 * eye) * gild;
     }
 
     // ---------------- roaring maw ----------------

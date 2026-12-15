@@ -33,7 +33,10 @@ void main() {
     float rn = fbm3(vec2(u * 36.0 + uSeed, t * 4.2));
     float keep = smoothstep(uReveal + 0.030, uReveal - 0.030, u + (rn - 0.5) * 0.030);
     float dn = fbm3(vec2(u * 74.0 - uT * 0.8 + uSeed, t * 5.0));
-    float disKeep = smoothstep(0.0, 0.035, (1.0 - uDissolve) * 1.085 - u + (dn - 0.5) * 0.06);
+    float dn2 = fbm3(vec2(u * 120.0 - uT * 1.6 + uSeed, t * 8.0 + 2.0));
+    float disEdge = (1.0 - uDissolve) * 1.10 - u + (dn - 0.5) * 0.09 + (dn2 - 0.5) * 0.06;
+    float disKeep = smoothstep(0.0, 0.085, disEdge);
+    float ember = smoothstep(0.0, 0.085, disEdge) * (1.0 - smoothstep(0.085, 0.24, disEdge)) * step(0.001, uDissolve);
     keep *= disKeep;
     if (keep <= 0.002) discard;
 
@@ -49,7 +52,7 @@ void main() {
         float tt = t - 1.0;
         float sp = u * uSpireRows + 0.16 * sin(uT * 2.3 + u * 16.0);
         float sf = fract(sp);
-        float h = 0.50 * pow(1.0 - sf, 0.72) * (0.72 + 0.36 * sin(sp * 0.55 + uSeed * 2.0)) * (0.55 + 0.45 * uRidge);
+        float h = 0.64 * pow(1.0 - sf, 0.72) * (0.72 + 0.36 * sin(sp * 0.55 + uSeed * 2.0)) * (0.55 + 0.45 * uRidge);
         float hh = max(h, 0.02);
         float tip = clamp(tt / hh, 0.0, 1.0);
         float spike = smoothstep(hh + 0.022, hh - 0.018, tt) * smoothstep(0.0, 0.035, tt) * uRidge;
@@ -96,8 +99,8 @@ void main() {
     ink *= 0.88 + 0.24 * smoothstep(0.35, 0.7, streak);
 
     // ------------------------------------------------------------------ overlapping scalloped scales
-    float sx = u * uScaleRows;
-    float sy = (t - 0.06) * uScaleCols;
+    float sx = u * uScaleRows + 0.32 * sin(t * 4.4 + uT * 0.35 + uSeed);
+    float sy = (t - 0.06) * uScaleCols + 0.22 * sin(u * uScaleRows * 0.17 + uSeed * 2.0 + uT * 0.45);
     float off = (mod(floor(sx), 2.0) < 0.5) ? 0.0 : 0.5;
     vec2 gg = vec2(sy + off, sx);
     float fx = fract(gg.x) - 0.5;
@@ -123,7 +126,7 @@ void main() {
     float gShade = diff * (0.98 - 0.16 * arc);
     float gSpec = spec * (1.0 - 0.55 * arc) + glintWave * (0.28 + 0.50 * uGloss) * (1.0 - 0.4 * arc);
     vec3 sGold = goldColor(gShade, gSpec, 1.0);
-    sGold *= 0.86 + 0.22 * cellR + 0.10 * (flowN - 0.5);
+    sGold *= 0.82 + 0.25 * cellR + 0.12 * (flowN - 0.5) + 0.06 * sin(sx * 0.23 + uSeed * 1.7);
     // fine hammered micro-texture on each scale
     float micro = vnoise(vec2(fx * 11.0 + cellR * 40.0, rel * 9.0 + sx * 2.0));
     sGold *= 0.90 + 0.16 * micro;
@@ -139,14 +142,14 @@ void main() {
 
     // ------------------------------------------------------------------ golden belly plates
     float bp = fract(u * uScaleRows * 1.42 + 0.035 * sin(t * 3.0) + 0.10);
-    float bgroove = smoothstep(0.13, 0.0, min(bp, 1.0 - bp));
+    float bgroove = smoothstep(0.16, 0.0, min(bp, 1.0 - bp));
     float goldB = smoothstep(uGildFront - 0.025, uGildFront + 0.025, u);
     vec3 bellyInk = mix(ink * 0.80, vec3(0.20, 0.16, 0.105), 0.20 + 0.35 * bp);
-    vec3 bellyGold = goldColor(0.50 + 0.34 * bp + 0.12 * cyl, (1.0 - bgroove) * 0.34 + 0.32 * pow(bp, 4.0), 1.0) * 0.95;
+    vec3 bellyGold = goldColor(0.50 + 0.36 * bp + 0.12 * cyl, (1.0 - bgroove) * 0.34 + 0.32 * pow(bp, 3.0), 1.0) * 0.95;
     bellyGold *= 0.88 + 0.16 * vnoise(vec2(u * 120.0, t * 12.0));
     bellyGold += vec3(0.20, 0.15, 0.055) * pow(bp, 6.0) * uGloss;
     vec3 bellyCol = mix(bellyInk, bellyGold, goldB);
-    bellyCol *= 1.0 - 0.72 * bgroove;
+    bellyCol *= 1.0 - 0.78 * bgroove;
     bellyCol *= 0.66 + 0.34 * smoothstep(-1.0, -0.50, t);
     bellyCol *= 0.86 + 0.20 * flowN;
 
@@ -170,6 +173,8 @@ void main() {
     // subtle wet edge ink pooling
     float wet = smoothstep(0.86, 0.99, at) * 0.22;
     col = mix(col, vec3(0.035, 0.030, 0.026), wet * (1.0 - 0.5 * scaleZone));
+    // molten ember edge where the body is dissolving into ink and gold dust
+    col += vec3(0.55, 0.36, 0.10) * ember * 0.85;
 
     float alpha = bodyMask * keep * uAlpha;
     // soft ink bleed along silhouette

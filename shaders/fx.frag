@@ -24,8 +24,8 @@ vec4 act1Fx(vec2 p, float t) {
         float hover = 1.0 + 0.025 * sin(t * 3.4);
         float fallP = clamp((t - 0.92) / 0.50, 0.0, 1.0);
         float dropY = 1512.0 + 7.0 * sin(t * 2.6) - 332.0 * pow(fallP, 1.85);
-        float rx = 104.0 * grow * hover * (1.0 - 0.075 * fallP);
-        float ry = 104.0 * grow * hover * (1.0 + 0.19 * fallP);
+        float rx = 116.0 * grow * hover * (1.0 - 0.075 * fallP);
+        float ry = 116.0 * grow * hover * (1.0 + 0.19 * fallP);
         vec2 dc = vec2(1920.0, dropY);
         vec2 rel = (q - dc) / vec2(rx, ry);
         float dist = length(rel);
@@ -327,10 +327,10 @@ vec4 shockwavesFx(vec2 p, float t, float layer) {
                 float ring = smoothstep(w, 0.0, abs(r - R));
                 float fade = exp(-tp * 2.5) * smoothstep(0.0, 0.025, tp);
                 float a = ring * (0.35 + 0.65 * broken) * fade;
-                C += vec3(1.0, 0.87, 0.64) * a * 0.66;
-                C += vec3(1.0, 0.72, 0.34) * smoothstep(w * 2.8, 0.0, abs(r - R)) * fade * 0.20;
-                float R2 = R * 0.86;
-                C += vec3(1.0, 0.90, 0.72) * smoothstep(7.0, 0.0, abs(r - R2)) * fade * 0.30 * (0.4 + 0.6 * broken);
+                C += vec3(1.0, 0.88, 0.66) * a * 0.95;
+                C += vec3(1.0, 0.72, 0.34) * smoothstep(w * 3.0, 0.0, abs(r - R)) * fade * 0.30;
+                float R2 = R * 0.85;
+                C += vec3(1.0, 0.92, 0.76) * smoothstep(8.0, 0.0, abs(r - R2)) * fade * 0.42 * (0.4 + 0.6 * broken);
                 if (i == 0 && tp < 0.55) {
                     float st = pow(abs(sin(ang * 16.0 + 2.0 * nn + tp * 3.0)), 26.0);
                     float sl = st * smoothstep(350.0, 900.0, r) * (1.0 - smoothstep(900.0, 2300.0, r)) * exp(-tp * 5.5);
@@ -368,9 +368,9 @@ vec4 foregroundFx(vec2 p, float t) {
         float n = fbm4(uv * vec2(2.2, 3.2) + vec2(t * 0.10, -t * 0.05) + 4.0);
         vec2 w = vec2(fbm3(uv * 1.8 + vec2(t * 0.06, 0.0)), fbm3(uv * 1.8 + vec2(5.0, t * 0.08)));
         float n2 = fbm4(uv * 3.0 + w * 1.5 + vec2(-t * 0.14, t * 0.08));
-        float ringMask = smoothstep(0.36, 0.88, rr) * (0.34 + 0.66 * smoothstep(0.36, 0.72, n * 0.65 + n2 * 0.45));
-        float low = exp(-pow((p.y / 2160.0 - 0.05) / 0.19, 2.0));
-        float cl = clamp((ringMask * 0.52 + low * 0.86) * smoothstep(0.34, 0.70, n * 0.60 + n2 * 0.50) * k, 0.0, 0.86);
+        float ringMask = smoothstep(0.76, 1.14, rr) * (0.35 + 0.65 * smoothstep(0.34, 0.72, n * 0.65 + n2 * 0.45));
+        float low = exp(-pow((p.y / 2160.0 - 0.015) / 0.115, 2.0));
+        float cl = clamp((ringMask * 0.56 + low * 0.82) * smoothstep(0.34, 0.70, n * 0.60 + n2 * 0.50) * k, 0.0, 0.80);
         over(C, A, vec3(0.965, 0.948, 0.905), cl);
         float sp = smoothstep(11.68, 11.90, t) * (1.0 - smoothstep(11.99, 12.06, t));
         if (sp > 0.001) {
@@ -396,11 +396,9 @@ vec4 foregroundFx(vec2 p, float t) {
         float rr = length(rel) / 690.0;
         float n = fbm4(uv * vec2(2.3, 3.4) + vec2(t * 0.10, -t * 0.07) + 7.0);
         float n2 = fbm4(uv * vec2(4.6, 6.8) + vec2(-t * 0.16, t * 0.10) + 2.0);
-        float halo = exp(-pow((rr - 1.02) / 0.38, 2.0));
-        float cl = halo * smoothstep(0.40, 0.74, n * 0.66 + n2 * 0.42) * k;
-        over(C, A, vec3(0.952, 0.925, 0.872), cl * 0.46);
-        float goldH = exp(-pow((rr - 1.0) / 0.20, 2.0)) * smoothstep(0.40, 0.75, fbm3(uv * 7.0 + vec2(t * 0.30, 0.0))) * k;
-        C += vec3(0.46, 0.30, 0.10) * goldH * 0.22;
+        float halo = exp(-pow((rr - 1.02) / 0.40, 2.0));
+        float cl = halo * (0.30 + 0.42 * (n * 0.62 + n2 * 0.42)) * k;
+        over(C, A, vec3(0.952, 0.930, 0.885), clamp(cl, 0.0, 0.60));
     }
     return vec4(C, clamp(A, 0.0, 1.0));
 }

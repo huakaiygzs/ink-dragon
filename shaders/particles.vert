@@ -41,10 +41,11 @@ void main() {
 
     if (uMode < 0.5) {
         // ---------- Act II : ink cloud breaks into dust and settles into the mountain washes
-        float ang = r2 * TAU + (uT - 2.45) * 1.10 * (0.45 + r5);
-        float rad = 50.0 + 310.0 * pow(r1, 0.70);
-        vec2 start = vec2(1920.0, 1180.0) + vec2(cos(ang) * rad * 1.20, sin(ang) * rad * 0.85);
-        start += curl2(vec2(r4 * 380.0, r5 * 380.0), uT) * 90.0 * (r7 - 0.35);
+        float arm = floor(r5 * 5.0);
+        float ang = arm * 1.2566 + 0.55 * sin(r2 * 9.0 + arm * 2.1) + 0.9 * r2 + (uT - 2.40) * 1.25 * (0.55 + 0.45 * r3) + 0.45 * r1;
+        float rad = 36.0 + 430.0 * pow(r1, 0.78);
+        vec2 start = vec2(1920.0, 1180.0) + vec2(cos(ang) * rad * 1.28, sin(ang) * rad * 0.82);
+        start += curl2(vec2(r4 * 380.0, r5 * 380.0), uT) * 85.0 * (r7 - 0.35);
         float x = 140.0 + 3560.0 * pow(r4, 0.94);
         float li = floor(r3 * 5.0);
         float base = mix(1370.0, 860.0, li / 4.0);
@@ -60,8 +61,8 @@ void main() {
         peak = max(peak, 550.0 * exp(-gd * gd));
         float depth = (30.0 + 720.0 * pow(r6, 1.55)) * (0.38 + 0.62 * r8);
         vec2 target = vec2(x, base + peak * 0.70 - depth);
-        float delay = r8 * 0.55;
-        float prog = smoothstep(2.58 + delay * 0.5, 4.10 + delay * 0.25, uT);
+        float delay = r8 * 0.50;
+        float prog = smoothstep(2.45 + delay * 0.40, 3.95 + delay * 0.22, uT);
         float e = prog * prog * (3.0 - 2.0 * prog);
         pos = mix(start, target, e);
         pos += curl2(vec2(r7 * 500.0, r8 * 500.0), uT * 1.3) * (1.0 - e) * 75.0 * sin(uT * 2.0 + id);

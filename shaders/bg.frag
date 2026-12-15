@@ -191,47 +191,53 @@ vec3 act1Scene(vec2 p, float t) {
     if (t > 1.40) {
         vec2 dq = q - c;
         float grow = smoothstep(1.41, 2.46, t);
-        float Rg = 88.0 + 900.0 * pow(grow, 0.84);
+        float Rg = 88.0 + 940.0 * pow(grow, 0.84);
+        float timeS = t - 1.42;
         vec2 u = dq / Rg;
         u.x *= 0.80;
         u.y *= 0.94;
         float r = length(u);
         float ang = atan(u.y, u.x);
-        // large billowing domain warps
-        vec2 w1 = vec2(fbm3(u * 1.55 + vec2(0.0, t * 0.42)), fbm3(u * 1.55 + vec2(5.2, -t * 0.36 + 1.7)));
-        vec2 w2 = vec2(fbm3(u * 3.10 + w1 * 1.6 + vec2(1.3, t * 0.32)), fbm3(u * 3.10 + w1 * 1.6 + vec2(7.7, -t * 0.28 + 3.1)));
-        float n = fbm4(u * 2.15 + w1 * 1.75 + vec2(t * 0.10, -t * 0.06));
-        // spiralling ink filaments (curling threads in the water)
-        vec2 pw = vec2(ang / TAU * 2.2 + 0.42 * n + (t - 1.42) * 0.10, log(r + 0.13) * 1.75 - (t - 1.42) * 0.52);
-        float fil = fbm4(pw * vec2(2.3, 1.15) + w2 * 0.9);
-        float tend = fbm4(vec2(ang / TAU * 3.4 - 0.45 * n + 0.3 * w1.y, log(r + 0.16) * 2.5 + (t - 1.42) * 0.24 + 0.4 * w2.x));
-        // irregular cloud boundary
-        float edgeR = 1.0 + 0.52 * (n - 0.5) + 0.26 * (tend - 0.5) + 0.12 * (fil - 0.5);
-        float env = smoothstep(max(edgeR, 0.22) * 1.04, max(edgeR, 0.22) * 0.18, r);
-        float billow = smoothstep(0.34, 0.78, n * 0.68 + tend * 0.44 + 0.16 * w1.x);
-        float thread = smoothstep(0.58, 0.86, fil * 0.62 + tend * 0.44) * smoothstep(0.08, 0.55, env);
-        float dens = env * (billow * 0.90 + thread * 0.42);
-        // stable-fluid dye provides the inner, ink-rich body and fine mixing detail
-        float simMix = smoothstep(1.56, 1.98, t) * smoothstep(0.0, 0.12, grow);
+        // swirling coordinate frame: inner ink turns faster than the rim
+        vec2 w1 = vec2(fbm3(u * 1.45 + vec2(timeS * 0.28, 1.0)), fbm3(u * 1.45 + vec2(5.2, -timeS * 0.22 + 2.0)));
+        float swAng = ang + 0.34 * timeS / (0.55 + r) + 0.55 * (w1.x - 0.5);
+        // logarithmic spiral arms give the bloom its curling, cloud-like structure
+        float armPhase = swAng * 3.0 - log(r + 0.16) * 4.2 + 1.15 * timeS + 3.4 * (w1.y - 0.5);
+        float arms = 0.5 + 0.5 * cos(armPhase);
+        vec2 sc = vec2(cos(swAng), sin(swAng)) * r;
+        float n = fbm4(sc * 2.45 + w1 * 1.35 + vec2(timeS * 0.12, 0.0));
+        float n2 = fbm3(sc * 5.2 - w1 * 1.6 + vec2(1.3, 4.1));
+        float edgeR = 0.86 + 0.40 * arms + 0.44 * (n - 0.5) + 0.18 * (n2 - 0.5);
+        edgeR = max(edgeR, 0.28);
+        float env = smoothstep(edgeR * 1.03, edgeR * 0.20, r);
+        float billow = smoothstep(0.40, 0.76, n * 0.55 + arms * 0.55);
+        float dens = env * (billow * 0.86 + 0.26 * smoothstep(0.30, 0.80, arms) * env);
+        // curled thin filaments and ink threads
+        float fil = fbm4(vec2(swAng * (2.6 / PI) + 1.1 * n, log(r + 0.12) * 5.4 - timeS * 0.9) + w1 * 1.5);
+        dens += env * smoothstep(0.58, 0.84, fil * 0.64 + arms * 0.46) * 0.56;
+        // dense bloom heart
+        dens += exp(-r * r * 11.0) * (0.34 + 0.66 * arms) * (0.50 + 0.50 * smoothstep(1.35, 1.85, t));
+        // stable-fluid dye adds the ink-rich inner body and fine mixing detail
+        float simMix = smoothstep(1.52, 1.92, t) * smoothstep(0.0, 0.10, grow);
         float raw = 0.0;
         if (uDyeOn > 0.5) {
             vec2 uv = dq / 1900.0 + 0.5;
-            vec2 wuv = uv + (w1 - 0.5) * 0.060 * smoothstep(0.0, 0.55, grow);
+            vec2 wuv = uv + (w1 - 0.5) * 0.055 * smoothstep(0.0, 0.55, grow);
             raw = dyeAt(wuv, clamp((t - 1.52) * 20.0, 0.0, uDyeLayers - 1.001));
         }
         float sim = 1.0 - exp(-1.35 * raw);
-        dens = dens * (1.0 - 0.30 * simMix) + sim * 0.62 * simMix * smoothstep(0.02, 0.25, env + 0.4);
+        dens = dens * (1.0 - 0.28 * simMix) + sim * 0.46 * simMix * smoothstep(0.02, 0.3, env + 0.35);
         dens *= smoothstep(1.415, 1.50, t);
         float th = fbm4(q * vec2(0.0070, 0.0100) + vec2(t * 0.16, -t * 0.11));
         float th2 = fbm3(q * vec2(0.026, 0.031) + vec2(-t * 0.32, t * 0.22));
         dens *= 0.82 + 0.36 * (th - 0.5) + 0.10 * (th2 - 0.5);
         float fade = 1.0 - smoothstep(2.44, 2.96, t);
-        float halo = smoothstep(0.0, 0.55, dens) * 0.27 * fade;
-        float bodyA = smoothstep(0.050, 0.70, dens) * 0.95 * fade;
-        float core = smoothstep(0.62, 1.10, dens) * 0.55 * fade;
+        float halo = smoothstep(0.0, 0.52, dens) * 0.26 * fade;
+        float bodyA = smoothstep(0.060, 0.64, dens) * 0.95 * fade;
+        float core = smoothstep(0.58, 1.05, dens) * 0.62 * fade;
         col = mix(col, vec3(0.46, 0.37, 0.285), halo * 0.86);
         col = mix(col, warmInk(0.18 + 0.40 * th + 0.18 * th2), bodyA * 0.90);
-        col = mix(col, vec3(0.028, 0.026, 0.025) + 0.026 * th2, core);
+        col = mix(col, vec3(0.026, 0.024, 0.023) + 0.026 * th2, core);
         // fine ink droplets thrown out around the cloud
         float rd = length(dq / vec2(1.30, 1.0));
         float an = atan(dq.y, dq.x);

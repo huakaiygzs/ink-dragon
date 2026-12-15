@@ -1090,8 +1090,8 @@ void act4Dragon(float t) {
     float app = smoothstep(8.64f, 9.02f, t);
     if (app <= 0.002f) return;
     float grow = smoothstep(8.78f, 10.12f, t);
-    float sc = 84.0f * powf(900.0f / 84.0f, grow);
-    sc += 40.0f * smoothstep(10.20f, 11.72f, t) + 540.0f * smoothstep(11.80f, 12.02f, t);
+    float sc = 84.0f * powf(940.0f / 84.0f, grow);
+    sc += 40.0f * smoothstep(10.20f, 11.72f, t) + 560.0f * smoothstep(11.80f, 12.02f, t);
     float dts = max(0.0f, t - 8.8f);
     float cx = 1920.0f + 28.0f * sinf(dts * 0.85f) * expf(-dts * 0.55f);
     float cy = 1135.0f - 88.0f * smoothstep(8.9f, 10.22f, t) + 14.0f * sinf(dts * 0.7f + 0.8f) * expf(-dts * 0.5f);
@@ -1139,15 +1139,20 @@ void act5Dragon(float t) {
     float ph = t - 12.0f;
     for (int i = 0; i <= NS; i++) {
         float u = (float)i / (float)NS;
-        float x = 1920.0f + 760.0f * sinf(u * 7.6f + 0.5f + ph * 1.05f) + 80.0f * sinf(u * 13.8f - ph * 1.70f + 0.6f);
-        float y = 1080.0f + 720.0f * sinf(u * 6.1f + 1.2f + ph * 0.88f) - 70.0f * sinf(u * 11.0f + ph * 1.35f);
+        float offStart = 1.0f - smoothstep(0.0f, 0.11f, u);
+        float offEnd = smoothstep(0.89f, 1.0f, u);
+        float x = 1920.0f + 760.0f * sinf(u * 7.6f + 0.5f + ph * 1.05f) + 80.0f * sinf(u * 13.8f - ph * 1.70f + 0.6f)
+                - 3000.0f * offStart + 3000.0f * offEnd;
+        float y = 1080.0f + 720.0f * sinf(u * 6.1f + 1.2f + ph * 0.88f) - 70.0f * sinf(u * 11.0f + ph * 1.35f)
+                - 1450.0f * offStart + 1450.0f * offEnd;
         P[i] = V2(x, y);
         Z[i] = 1.5f * sinf(u * TAU_F * 1.08f + ph * 0.35f);
-        W[i] = 158.0f * (0.86f + 0.16f * sinf(u * 9.0f - ph * 1.9f + 1.0f)) * (0.92f + 0.08f * sinf(u * 23.0f + 0.7f));
+        float taper = (0.30f + 0.70f * smoothstep(0.02f, 0.14f, u)) * (0.30f + 0.70f * (1.0f - smoothstep(0.86f, 0.97f, u)));
+        W[i] = 156.0f * (0.86f + 0.16f * sinf(u * 9.0f - ph * 1.9f + 1.0f)) * (0.92f + 0.08f * sinf(u * 23.0f + 0.7f)) * taper;
     }
     BodyParams bp;
     bp.reveal = 1.1f; bp.gildFront = -0.25f; bp.dissolve = 0.0f;
-    bp.scaleRows = 92.0f; bp.scaleCols = 9.6f; bp.spireRows = 28.0f; bp.ridge = 1.0f; bp.halo = 0.65f;
+    bp.scaleRows = 96.0f; bp.scaleCols = 10.2f; bp.spireRows = 30.0f; bp.ridge = 1.0f; bp.halo = 0.62f;
     bp.alpha = alpha; bp.seed = 5.6f;
     bp.gloss = 1.05f + 0.35f * sinf(ph * 3.0f);
     drawBodyRibbon(P, Z, W, 1.0f, bp, t);
@@ -1163,9 +1168,9 @@ void ensoDragonPoint(float u, float pD, float loose, float scG, V2& out) {
     float ang, R;
     ensoRaw(pu, ang, R);
     V2 dir(cosf(ang), sinf(ang));
-    float radMul = 1.0f + loose * (0.05f + 0.20f * sinf(pu * TAU_F * 1.05f + 0.4f) - 0.08f * (1.0f - u));
+    float radMul = 1.0f + loose * (0.14f + 0.24f * sinf(pu * TAU_F * 0.80f + 0.45f) + 0.13f * sinf(pu * TAU_F * 1.05f + 0.4f) - 0.08f * (1.0f - u));
     V2 p = V2(1950.0f, 1035.0f) + dir * (R * radMul);
-    p += V2(120.0f * sinf(pu * TAU_F * 0.85f + 0.8f), 112.0f * sinf(pu * TAU_F * 1.02f + 0.2f) + 66.0f * sinf(pu * TAU_F * 1.40f + 1.7f)) * loose;
+    p += V2(150.0f * sinf(pu * TAU_F * 0.85f + 0.8f), 190.0f * sinf(pu * TAU_F * 0.62f + 0.3f) + 110.0f * sinf(pu * TAU_F * 1.10f + 1.7f)) * loose;
     out = V2(1950.0f, 1035.0f) + (p - V2(1950.0f, 1035.0f)) * scG;
 }
 
@@ -1187,7 +1192,7 @@ void act6Dragon(float t, bool drawBody, bool drawHead) {
             float u = (float)i / (float)NS;
             ensoDragonPoint(u, pD, loose, scG, P[i]);
             Z[i] = 0.55f * sinf(u * TAU_F * 1.02f + 0.5f);
-            W[i] = 58.0f * scG * (0.10f + 0.90f * powf(u, 0.60f)) * (0.93f + 0.12f * sinf(u * PI_F)) * (1.0f - 0.08f * smoothstep(0.80f, 1.0f, u));
+            W[i] = 64.0f * scG * (0.10f + 0.90f * powf(u, 0.60f)) * (0.93f + 0.12f * sinf(u * PI_F)) * (1.0f - 0.08f * smoothstep(0.80f, 1.0f, u));
         }
         BodyParams bp;
         bp.reveal = 1.1f; bp.gildFront = -0.25f; bp.dissolve = dissolve;
@@ -1209,8 +1214,8 @@ void act6Dragon(float t, bool drawBody, bool drawHead) {
                 buildLimb(frontL, base - n * (ww * 0.04f) + tan * (0.10f * ww), tan, ventral, lw, 0.5f + k * 2.2f + 0.8f, t, -0.05f);
             }
         }
-        float limbFade = 1.0f - smoothstep(14.82f, 15.24f, t);
-        float gradFade = 1.0f - smoothstep(15.02f, 15.55f, t);
+        float limbFade = 1.0f - smoothstep(14.72f, 15.12f, t);
+        float gradFade = 1.0f - smoothstep(14.96f, 15.42f, t);
         drawLimbBatch(streamL.v, t, 0.55f, app * 0.96f * gradFade);
         drawLimbBatch(backL.v, t, 1.0f, app * 0.93f * limbFade);
         drawBodyRibbon(P, Z, W, 1.0f, bp, t);
@@ -1225,7 +1230,7 @@ void act6Dragon(float t, bool drawBody, bool drawHead) {
             ensoDragonPoint(0.965f, pD, loose, scG, p1);
             V2 tan = norm(p0 - p1);
             float rotA = atan2f(tan.y, tan.x);
-            float S = 106.0f * scG;
+            float S = 118.0f * scG;
             V2 hc = p0 + rot2(V2(0.10f, -0.03f) * S, rotA);
             float jaw = 0.20f + 0.16f * sinf(t * 3.2f + 0.3f);
             float eye = 0.88f + 0.08f * sinf(t * 4.0f);
