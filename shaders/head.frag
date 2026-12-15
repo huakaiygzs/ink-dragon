@@ -203,7 +203,7 @@ vec4 headFront(vec2 q) {
         dm = smin(dm, sdEllipse(vec2(m.x - 0.65, q.y + 0.23), vec2(0.21, 0.24)), 0.10);
         dm = smin(dm, sdEllipse(vec2(m.x - 0.55, q.y + 0.48), vec2(0.21, 0.17)), 0.10);
         dm = smin(dm, sdEllipse(vec2(m.x - 0.46, q.y - 0.43), vec2(0.21, 0.19)), 0.10);
-        drawManeCloud(C, A, q, dm, inkCol, aa, 2.4, 0.93);
+        drawManeCloud(C, A, q, dm, inkCol, aa, 2.4, 0.0);
     }
 
     // ---------------- upper mane wisps streaming back behind the antlers ----------------
@@ -222,7 +222,7 @@ vec4 headFront(vec2 q) {
                 vec2 b = vec2(s * (T1[i].x + 0.015 * sw2), T1[i].y + 0.020 * sw1);
                 vec2 c = vec2(s * (T2[i].x + 0.028 * sw2), T2[i].y + 0.036 * sw1);
                 vec2 d = vec2(s * (T3[i].x + 0.040 * sw1 + 0.018 * sw2), T3[i].y + 0.060 * sw1 + 0.025 * sin(T * 4.0 + fi * 2.0));
-                drawLock(C, A, q, a, b, c, d, 0.078 - 0.012 * fi, 0.010, inkCol, gGold, gild * (0.34 - 0.05 * fi), aa, 8.0 + fi * 2.1 + s * 1.7);
+                drawLock(C, A, q, a, b, c, d, 0.082 - 0.012 * fi, 0.011, inkCol, gGold, gild * (0.34 - 0.05 * fi), aa, 8.0 + fi * 2.1 + s * 1.7);
             }
         }
     }
@@ -243,7 +243,7 @@ vec4 headFront(vec2 q) {
                 vec2 b = vec2(s * (C1[i].x + 0.020 * sw2), C1[i].y + 0.018 * sw1);
                 vec2 c = vec2(s * (C2[i].x + 0.030 * sw2), C2[i].y + 0.036 * sw1);
                 vec2 d = vec2(s * (C3[i].x + 0.045 * sw1 + 0.020 * sw2), C3[i].y + 0.052 * sw1 + 0.022 * sin(T * 4.2 + fi * 1.9));
-                drawLock(C, A, q, a, b, c, d, 0.076 - 0.006 * fi, 0.009, inkCol, gGold, gild * (0.34 - 0.03 * fi), aa, 18.0 + fi * 2.1 + s * 1.7);
+                drawLock(C, A, q, a, b, c, d, 0.090 - 0.006 * fi, 0.010, inkCol, gGold, gild * (0.34 - 0.03 * fi), aa, 18.0 + fi * 2.1 + s * 1.7);
             }
         }
     }
@@ -282,9 +282,9 @@ vec4 headFront(vec2 q) {
         float goldZone = smoothstep(0.20, 0.62, abs(q.x) * 0.95 + q.y * 0.36 - 0.02 + 0.11 * (fbm3(q * 5.0 + 3.0) - 0.5) * 2.0);
         float sxm = q.x / 0.13;
         float stripe = exp(-sxm * sxm) * smoothstep(0.42, 0.02, q.y);
-        float gAmt = gild * goldZone * (1.0 - 0.72 * stripe) * 0.86;
+        float gAmt = gild * goldZone * (1.0 - 0.72 * stripe) * 0.74;
         float eo;
-        vec3 acol = armorColor(q, gAmt, 1.28, 2.3, eo);
+        vec3 acol = armorColor(q, gAmt, 1.42, 2.3, eo);
         acol *= 0.76 + 0.32 * smoothstep(-0.44, 0.24, q.y);
         put(C, A, fillH, acol);
         // snout wrinkles
@@ -524,7 +524,7 @@ vec4 headSide(vec2 q) {
         dm = smin(dm, sdEllipse(q - vec2(-0.50, 0.36), vec2(0.22, 0.18)), 0.10);
         dm = smin(dm, sdEllipse(q - vec2(-0.52, -0.04), vec2(0.24, 0.24)), 0.10);
         dm = smin(dm, sdEllipse(q - vec2(-0.42, -0.24), vec2(0.22, 0.18)), 0.10);
-        drawManeCloud(C, A, q, dm, inkCol, aa, 5.7, 0.82);
+        drawManeCloud(C, A, q, dm, inkCol, aa, 5.7, 0.0);
     }
 
     // ---------------- mane locks streaming backward ----------------

@@ -316,7 +316,7 @@ vec4 shockwavesFx(vec2 p, float t, float layer) {
             float t0 = 10.53 + fi * 0.42;
             float tp = t - t0;
             if (tp > 0.0 && tp < 0.98) {
-                vec2 c0 = vec2(1920.0, 690.0 + fi * 26.0);
+                vec2 c0 = vec2(1920.0, 610.0 + fi * 20.0);
                 vec2 d = p - c0;
                 float r = length(d);
                 float R = 210.0 + 2250.0 * pow(tp, 0.76);
@@ -338,11 +338,13 @@ vec4 shockwavesFx(vec2 p, float t, float layer) {
                 }
             }
         }
-        // Act V flash at entrance and exit of the body-run
+        // Act V flash at entrance and exit of the body-run, plus the golden eruption flash of Act III
         float fa = (t - 12.03) / 0.065;
         float fb = (t - 14.0) / 0.075;
         float fl = exp(-fa * fa) + 0.75 * exp(-fb * fb);
         C += vec3(1.0, 0.93, 0.80) * fl * 0.46;
+        float fc = (t - 5.08) / 0.18;
+        C += vec3(1.0, 0.84, 0.58) * exp(-fc * fc) * 0.40;
     }
     return vec4(C, clamp(A, 0.0, 1.0));
 }
@@ -368,9 +370,9 @@ vec4 foregroundFx(vec2 p, float t) {
         float n = fbm4(uv * vec2(2.2, 3.2) + vec2(t * 0.10, -t * 0.05) + 4.0);
         vec2 w = vec2(fbm3(uv * 1.8 + vec2(t * 0.06, 0.0)), fbm3(uv * 1.8 + vec2(5.0, t * 0.08)));
         float n2 = fbm4(uv * 3.0 + w * 1.5 + vec2(-t * 0.14, t * 0.08));
-        float ringMask = smoothstep(0.76, 1.14, rr) * (0.35 + 0.65 * smoothstep(0.34, 0.72, n * 0.65 + n2 * 0.45));
-        float low = exp(-pow((p.y / 2160.0 - 0.015) / 0.115, 2.0));
-        float cl = clamp((ringMask * 0.56 + low * 0.82) * smoothstep(0.34, 0.70, n * 0.60 + n2 * 0.50) * k, 0.0, 0.80);
+        float ringMask = smoothstep(0.86, 1.20, rr) * (0.35 + 0.65 * smoothstep(0.34, 0.72, n * 0.65 + n2 * 0.45));
+        float low = exp(-pow((p.y / 2160.0 - 0.0) / 0.085, 2.0));
+        float cl = clamp((ringMask * 0.48 + low * 0.72) * smoothstep(0.34, 0.70, n * 0.60 + n2 * 0.50) * k, 0.0, 0.72);
         over(C, A, vec3(0.965, 0.948, 0.905), cl);
         float sp = smoothstep(11.68, 11.90, t) * (1.0 - smoothstep(11.99, 12.06, t));
         if (sp > 0.001) {

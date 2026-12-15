@@ -202,15 +202,16 @@ vec3 act1Scene(vec2 p, float t) {
         vec2 w1 = vec2(fbm3(u * 1.45 + vec2(timeS * 0.28, 1.0)), fbm3(u * 1.45 + vec2(5.2, -timeS * 0.22 + 2.0)));
         float swAng = ang + 0.34 * timeS / (0.55 + r) + 0.55 * (w1.x - 0.5);
         // logarithmic spiral arms give the bloom its curling, cloud-like structure
-        float armPhase = swAng * 3.0 - log(r + 0.16) * 4.2 + 1.15 * timeS + 3.4 * (w1.y - 0.5);
+        float armPhase = swAng * 3.0 - log(r + 0.16) * 4.2 + 1.15 * timeS + 3.4 * (w1.y - 0.5)
+                       + 2.0 * (fbm3(u * 2.4 + vec2(3.3, timeS * 0.25)) - 0.5);
         float arms = 0.5 + 0.5 * cos(armPhase);
         vec2 sc = vec2(cos(swAng), sin(swAng)) * r;
         float n = fbm4(sc * 2.45 + w1 * 1.35 + vec2(timeS * 0.12, 0.0));
         float n2 = fbm3(sc * 5.2 - w1 * 1.6 + vec2(1.3, 4.1));
-        float edgeR = 0.86 + 0.40 * arms + 0.44 * (n - 0.5) + 0.18 * (n2 - 0.5);
+        float edgeR = 0.84 + 0.32 * arms + 0.56 * (n - 0.5) + 0.22 * (n2 - 0.5);
         edgeR = max(edgeR, 0.28);
         float env = smoothstep(edgeR * 1.03, edgeR * 0.20, r);
-        float billow = smoothstep(0.40, 0.76, n * 0.55 + arms * 0.55);
+        float billow = smoothstep(0.40, 0.76, n * 0.68 + arms * 0.42);
         float dens = env * (billow * 0.86 + 0.26 * smoothstep(0.30, 0.80, arms) * env);
         // curled thin filaments and ink threads
         float fil = fbm4(vec2(swAng * (2.6 / PI) + 1.1 * n, log(r + 0.12) * 5.4 - timeS * 0.9) + w1 * 1.5);

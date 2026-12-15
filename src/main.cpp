@@ -1017,7 +1017,7 @@ V2 spineFrame(const vector<V2>& P, const vector<float>& W, float u, V2& tanOut, 
 }
 
 void act3Dragon(float t) {
-    float alpha = smoothstep(5.04f, 5.26f, t);
+    float alpha = smoothstep(5.00f, 5.18f, t);
     if (alpha <= 0.002f) return;
     const int NS = 170;
     vector<V2> P(NS + 1);
@@ -1042,12 +1042,12 @@ void act3Dragon(float t) {
         pos.y += camY - 360.0f * rise;
         P[i] = pos;
         Z[i] = 52.0f * sinf(u * TAU_F * 1.3f + 0.4f - (t - 5.0f) * 0.8f);
-        W[i] = 68.0f * (0.10f + 0.90f * powf(u, 0.60f)) * (0.90f + 0.16f * sinf(u * PI_F)) * (1.0f - 0.10f * smoothstep(0.80f, 1.0f, u));
+        W[i] = 72.0f * (0.10f + 0.90f * powf(u, 0.60f)) * (0.90f + 0.16f * sinf(u * PI_F)) * (1.0f - 0.10f * smoothstep(0.80f, 1.0f, u));
         if (i == NS) headTan = norm(P[NS] - P[NS - 2]);
     }
     BodyParams bp;
-    bp.reveal = 0.08f + 1.08f * smoothstep(5.10f, 5.88f, t);
-    bp.gildFront = lerpf(1.10f, -0.15f, smoothstep(5.34f, 7.32f, t));
+    bp.reveal = 0.08f + 1.08f * smoothstep(5.04f, 5.70f, t);
+    bp.gildFront = lerpf(1.10f, -0.15f, smoothstep(5.30f, 7.30f, t));
     bp.dissolve = 0.0f;
     bp.scaleRows = 66.0f; bp.scaleCols = 7.6f; bp.spireRows = 22.0f; bp.ridge = 1.0f; bp.halo = 0.85f;
     bp.alpha = alpha;
@@ -1059,14 +1059,14 @@ void act3Dragon(float t) {
     {
         V2 tt, tn; float tw;
         spineFrame(P, W, 0.02f, tt, tn, tw, 1.0f);
-        buildTailStreamers(backL, P[0] - tt * (0.25f * W[0]), tt, tn, W[NS] * 0.62f, t, 0.3f, 0.85f);
+        buildTailStreamers(backL, P[0] - tt * (0.25f * W[0]), tt, tn, W[NS] * 0.70f, t, 0.3f, 0.85f);
         const float attachU[2] = {0.34f, 0.68f};
         for (int k = 0; k < 2; k++) {
             V2 tan, n; float ww;
             V2 base = spineFrame(P, W, attachU[k], tan, n, ww, 1.0f);
             V2 ventral = n * -1.0f;
-            buildLimb(backL, base - n * (ww * 0.28f) - tan * (0.18f * ww), tan, ventral, 61.0f, 0.8f + k * 2.1f, t, 0.06f);
-            buildLimb(frontL, base - n * (ww * 0.02f) + tan * (0.10f * ww), tan, ventral, 68.0f, 0.2f + k * 2.1f + 0.8f, t, -0.05f);
+            buildLimb(backL, base - n * (ww * 0.28f) - tan * (0.18f * ww), tan, ventral, 72.0f, 0.8f + k * 2.1f, t, 0.06f);
+            buildLimb(frontL, base - n * (ww * 0.02f) + tan * (0.10f * ww), tan, ventral, 80.0f, 0.2f + k * 2.1f + 0.8f, t, -0.05f);
         }
     }
     float limbVis = smoothstep(0.74f, 1.04f, bp.reveal);
@@ -1076,12 +1076,12 @@ void act3Dragon(float t) {
     drawBodyRibbon(P, Z, W, 1.0f, bp, t);
     drawLimbBatch(frontL.v, t, limbGild, alpha * limbVis);
 
-    float S = 355.0f;
+    float S = 378.0f;
     float rotA = atan2f(headTan.y, headTan.x);
     V2 hc = P[NS] + rot2(V2(0.10f, -0.03f) * S, rotA);
-    float headAlpha = smoothstep(5.16f, 5.50f, t);
-    float headGild = smoothstep(5.32f, 6.18f, t);
-    float headEye = 0.12f + 0.88f * smoothstep(5.78f, 6.34f, t);
+    float headAlpha = smoothstep(5.08f, 5.40f, t);
+    float headGild = smoothstep(5.30f, 6.12f, t);
+    float headEye = 0.12f + 0.88f * smoothstep(5.72f, 6.28f, t);
     float jaw = 0.18f + 0.12f * sinf(t * 3.0f + 0.4f) + 0.05f * smoothstep(6.1f, 7.6f, t);
     drawHeadSide(hc, S, rotA, t, jaw, headEye, headGild, headAlpha);
 }
@@ -1139,16 +1139,12 @@ void act5Dragon(float t) {
     float ph = t - 12.0f;
     for (int i = 0; i <= NS; i++) {
         float u = (float)i / (float)NS;
-        float offStart = 1.0f - smoothstep(0.0f, 0.11f, u);
-        float offEnd = smoothstep(0.89f, 1.0f, u);
-        float x = 1920.0f + 760.0f * sinf(u * 7.6f + 0.5f + ph * 1.05f) + 80.0f * sinf(u * 13.8f - ph * 1.70f + 0.6f)
-                - 3000.0f * offStart + 3000.0f * offEnd;
-        float y = 1080.0f + 720.0f * sinf(u * 6.1f + 1.2f + ph * 0.88f) - 70.0f * sinf(u * 11.0f + ph * 1.35f)
-                - 1450.0f * offStart + 1450.0f * offEnd;
+        float taper = smoothstep(0.0f, 0.14f, u) * (1.0f - smoothstep(0.86f, 1.0f, u));
+        float x = 1920.0f + 760.0f * sinf(u * 7.6f + 0.5f + ph * 1.05f) + 80.0f * sinf(u * 13.8f - ph * 1.70f + 0.6f);
+        float y = 1080.0f + 720.0f * sinf(u * 6.1f + 1.2f + ph * 0.88f) - 70.0f * sinf(u * 11.0f + ph * 1.35f);
         P[i] = V2(x, y);
         Z[i] = 1.5f * sinf(u * TAU_F * 1.08f + ph * 0.35f);
-        float taper = (0.30f + 0.70f * smoothstep(0.02f, 0.14f, u)) * (0.30f + 0.70f * (1.0f - smoothstep(0.86f, 0.97f, u)));
-        W[i] = 156.0f * (0.86f + 0.16f * sinf(u * 9.0f - ph * 1.9f + 1.0f)) * (0.92f + 0.08f * sinf(u * 23.0f + 0.7f)) * taper;
+        W[i] = 156.0f * (0.86f + 0.16f * sinf(u * 9.0f - ph * 1.9f + 1.0f)) * (0.92f + 0.08f * sinf(u * 23.0f + 0.7f)) * (0.035f + 0.965f * taper);
     }
     BodyParams bp;
     bp.reveal = 1.1f; bp.gildFront = -0.25f; bp.dissolve = 0.0f;
@@ -1271,7 +1267,7 @@ void renderFrame(float t) {
         drawParticles(0, 130000, t, V2(1920, 1170), 2.5f, 1.0f, 3.1f, 0.0f, 1.0f, 1.0f, false);
     }
     if (t > 4.94f && t < 6.55f) {
-        drawParticles(1, 48000, t, V2(1920, 930), 4.98f, 1.35f, 12.3f, 0.16f, 1.0f, 1.0f, false);
+        drawParticles(1, 64000, t, V2(1920, 930), 4.98f, 1.42f, 12.3f, 0.22f, 1.15f, 1.0f, false);
     }
     if (t > 15.16f && t < 17.08f) {
         drawParticles(6, 22000, t, V2(0, 0), 15.25f, 1.60f, 8.1f, 0.0f, 1.0f, 1.0f, false);
