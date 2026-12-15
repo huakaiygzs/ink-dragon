@@ -128,9 +128,9 @@ GLuint makeProgram(const string& vsPath, const string& fsPath, bool common = tru
     string head = "#version 330 core\n";
     string commonSrc = readText("shaders/common.glsl");
     string vsSrc, fsSrc;
-    if (vsPath.size() && vsPath[0] == '@') vsSrc = "#version 330 core\n" + readText(vsPath.substr(1));
+    if (vsPath.size() && vsPath[0] == '@') vsSrc = readText(vsPath.substr(1));
     else vsSrc = head + readText(vsPath);
-    if (fsPath.size() && fsPath[0] == '@') fsSrc = "#version 330 core\n" + readText(fsPath.substr(1));
+    if (fsPath.size() && fsPath[0] == '@') fsSrc = readText(fsPath.substr(1));
     else fsSrc = head + (common ? commonSrc + "\n" : "") + readText(fsPath);
     GLuint vs = compileStage(GL_VERTEX_SHADER, vsSrc, vsPath);
     GLuint fs = compileStage(GL_FRAGMENT_SHADER, fsSrc, fsPath);

@@ -1,0 +1,173 @@
+in vec2 vUT;
+out vec4 fragColor;
+uniform float uT;
+uniform float uReveal;     // 0..1 ink reveal front from tail (u=0) to head (u=1); >1.05 means fully revealed
+uniform float uGildFront;  // gold appears where u > uGildFront; 1.1 = none, -0.1 = all
+uniform float uDissolve;   // 0..1 dissolve from head to tail
+uniform float uScaleRows;  // number of scale rows along the body
+uniform float uScaleCols;  // columns across
+uniform float uRidge;      // dorsal spire strength 0..1
+uniform float uHalo;       // ink bleed halo strength
+uniform float uAlpha;
+uniform float uSeed;
+uniform float uGloss;      // extra moving glints
+
+vec3 goldColor(float shade, float spec, float tint) {
+    vec3 dark = vec3(0.21, 0.115, 0.03);
+    vec3 mid = vec3(0.72, 0.48, 0.14);
+    vec3 hi = vec3(1.0, 0.83, 0.46);
+    vec3 wh = vec3(1.0, 0.97, 0.86);
+    vec3 c = mix(dark, mid, smoothstep(0.0, 0.55, shade));
+    c = mix(c, hi, smoothstep(0.55, 0.95, shade));
+    c = mix(c, wh, clamp(spec, 0.0, 1.0));
+    return c * tint;
+}
+
+void main() {
+    float u = clamp(vUT.x, 0.0, 1.0);
+    float t = vUT.y;
+    float at = abs(t);
+
+    // shared masks
+    float rn = fbm3(vec2(u * 36.0 + uSeed, t * 4.2));
+    float keep = smoothstep(uReveal + 0.04, uReveal - 0.04, u + (rn - 0.5) * 0.055);
+    float dn = fbm3(vec2(u * 74.0 - uT * 0.8 + uSeed, t * 5.0));
+    float disKeep = smoothstep(0.0, 0.035, (1.0 - uDissolve) * 1.085 - u + (dn - 0.5) * 0.06);
+    keep *= disKeep;
+    if (keep <= 0.002) discard;
+
+    float flowN = fbm3(vec2(u * uScaleRows * 0.38 - uT * 0.85 + uSeed, t * 1.9));
+    float fineN = fbm3(vec2(u * uScaleRows * 2.4 - uT * 1.6 + 2.0, t * 4.2 + 3.0));
+    float cellBase = hash21(floor(vec2(u * uScaleRows * 2.0, t * 9.0)) + uSeed * 9.1);
+    float gildAll = smoothstep(uGildFront + 0.02, uGildFront - 0.02, u - cellBase * 0.055 + (rn - 0.5) * 0.03);
+
+    vec3 inkBase = mix(vec3(0.022, 0.020, 0.019), vec3(0.125, 0.098, 0.066), 0.32 * flowN + 0.16);
+
+    // ------------------------------------------------------------------ dorsal spires
+    if (t > 1.0) {
+        float tt = t - 1.0;
+        float sp = u * uScaleRows * 1.62 + 0.18 * sin(uT * 2.3 + u * 16.0);
+        float sf = fract(sp);
+        float h = 0.46 * pow(1.0 - sf, 0.70) * (0.72 + 0.36 * sin(sp * 0.55 + uSeed * 2.0)) * (0.55 + 0.45 * uRidge);
+        float hh = max(h, 0.02);
+        float tip = clamp(tt / hh, 0.0, 1.0);
+        float spike = smoothstep(hh + 0.022, hh - 0.018, tt) * smoothstep(0.0, 0.035, tt) * uRidge;
+        // ink halo that softens the spaces around the spires
+        float hn = fbm3(vec2(u * uScaleRows * 0.6 + uSeed, t * 3.0));
+        float halo = smoothstep(1.52, 1.02, t) * 0.24 * (0.35 + 0.65 * hn) * uHalo * keep * uAlpha;
+        if (spike > 0.003) {
+            float cellR = hash21(vec2(floor(sp * 1.7), 3.1) + uSeed);
+            float g = smoothstep(0.28, 0.82, tip) * smoothstep(uGildFront + 0.02, uGildFront - 0.02, u - cellR * 0.04);
+            vec3 cInk = mix(inkBase * 0.62, vec3(0.16, 0.125, 0.085), 0.35 * tip + 0.2 * flowN);
+            vec3 cGold = goldColor(0.35 + 0.62 * tip, 0.25 + 0.45 * smoothstep(0.72, 0.98, tip), 1.0);
+            vec3 col = mix(cInk, cGold, g * 0.92);
+            col *= 0.80 + 0.22 * fineN;
+            col += vec3(0.30, 0.21, 0.07) * smoothstep(0.75, 0.98, tip) * g * uGloss * 0.6;
+            fragColor = vec4(col, clamp(max(spike * keep * uAlpha, halo * (1.0 - spike)), 0.0, 1.0));
+        } else {
+            fragColor = vec4(vec3(0.07, 0.06, 0.05), halo);
+        }
+        return;
+    }
+
+    // ------------------------------------------------------------------ belly-side ink halo
+    if (t < -1.0) {
+        float hn = fbm3(vec2(u * uScaleRows * 0.55 + uSeed, t * 3.2 + 2.0));
+        float haloA = smoothstep(-1.16, -1.0, t) * 0.48 * (0.30 + 0.70 * hn) * uHalo * keep * uAlpha;
+        fragColor = vec4(mix(vec3(0.05, 0.044, 0.038), vec3(0.22, 0.17, 0.12), 0.4 * hn), clamp(haloA, 0.0, 1.0));
+        return;
+    }
+
+    // ------------------------------------------------------------------ body geometry mask
+    float en = fbm3(vec2(u * uScaleRows * 0.55 + 3.0, t * 3.2 - uT * 0.35));
+    float bodyMask = smoothstep(1.02, 0.935, at + 0.04 * (en - 0.5));
+    if (bodyMask <= 0.001) discard;
+
+    // ------------------------------------------------------------------ cylindrical ink base
+    float cyl = sqrt(max(0.0, 1.0 - 0.72 * t * t));
+    float sheen = exp(-pow((t - 0.16) * 2.25, 2.0)) * (0.55 + 0.45 * flowN);
+    vec3 ink = inkBase;
+    ink += vec3(0.085, 0.064, 0.038) * sheen * 0.65 * (0.35 + 0.65 * cyl);
+    ink *= 0.82 + 0.34 * fineN;
+    // flowing elongated ink striations along the body
+    float streak = fbm3(vec2(u * uScaleRows * 1.1 - uT * 2.6, t * 9.0 + 5.0));
+    ink *= 0.88 + 0.24 * smoothstep(0.35, 0.7, streak);
+
+    // ------------------------------------------------------------------ overlapping scales
+    float sx = u * uScaleRows;
+    float sy = (t - 0.10) * uScaleCols;
+    float off = (mod(floor(sx), 2.0) < 0.5) ? 0.0 : 0.5;
+    vec2 gg = vec2(sy + off, sx);
+    vec2 cell = floor(gg);
+    vec2 f = fract(gg) - 0.5;
+    vec2 l = vec2(f.x, f.y + 0.13);
+    float r = length(vec2(l.x, l.y * 1.06));
+    float edge = smoothstep(0.43, 0.63, r);
+    vec2 ln = normalize(vec2(l.x, l.y + 0.10) + vec2(1e-5));
+    float diff = 0.54 + 0.46 * clamp(dot(ln, normalize(vec2(-0.52, 0.80))), -1.0, 1.0);
+    float spec = pow(clamp(dot(ln, normalize(vec2(-0.34, 0.92))), 0.0, 1.0), 8.0);
+    float cellR = hash21(cell + uSeed * 17.3);
+    float cellR2 = hash21(cell * 1.37 + 4.1 + uSeed);
+    float glintWave = pow(0.5 + 0.5 * sin(sx * 0.62 + t * 2.0 - uT * 5.2 + cellR * 23.0 + uSeed * 3.0), 10.0);
+    float gold = smoothstep(uGildFront + 0.02, uGildFront - 0.02, u - cellR2 * 0.075 + (fineN - 0.5) * 0.035);
+    // embossed ink scales before gilding
+    vec3 sInk = ink * (0.68 + 0.56 * diff) * (1.0 - 0.55 * edge);
+    sInk += vec3(0.085, 0.068, 0.046) * spec * (1.0 - edge);
+    sInk += vec3(0.30, 0.21, 0.085) * glintWave * 0.45 * uGloss * (1.0 - edge);
+    // golden scales
+    float gShade = diff * (0.95 - 0.30 * edge);
+    float gSpec = spec * (1.0 - 0.82 * edge) + glintWave * (0.30 + 0.55 * uGloss) * (1.0 - 0.5 * edge);
+    vec3 sGold = goldColor(gShade, gSpec, 1.0);
+    sGold *= 0.86 + 0.22 * cellR + 0.10 * (flowN - 0.5);
+    // fine hammered micro-texture on each scale
+    float micro = vnoise(vec2(f.x * 9.0 + cellR * 40.0, f.y * 9.0 + sx * 2.0));
+    sGold *= 0.90 + 0.16 * micro;
+    // crisp specular glint sweeping along the body
+    float sweep = pow(max(0.0, 1.0 - abs(u * 3.0 - (uT * 0.8 + uSeed) - 0.1) * 2.2), 3.0);
+    sGold += vec3(0.24, 0.18, 0.07) * sweep * spec * 0.6 * (1.0 - edge);
+    // edge gaps stay dark ink regardless of gilding
+    sGold = mix(sGold, ink * 0.75, edge * 0.62);
+    vec3 scaleCol = mix(sInk, sGold, gold);
+    // enhance gilding transition: a thin bright frontier
+    float frontier = smoothstep(0.10, 0.0, abs((u - cellR2 * 0.075) - uGildFront));
+    scaleCol += vec3(0.40, 0.28, 0.10) * frontier * (0.25 + 0.75 * spec) * uGloss;
+
+    // ------------------------------------------------------------------ golden belly plates
+    float bp = fract(u * uScaleRows * 1.42 + 0.035 * sin(t * 3.0) + 0.10);
+    float bgroove = smoothstep(0.13, 0.0, min(bp, 1.0 - bp));
+    float goldB = smoothstep(uGildFront + 0.025, uGildFront - 0.025, u);
+    vec3 bellyInk = mix(ink * 0.80, vec3(0.20, 0.16, 0.105), 0.20 + 0.35 * bp);
+    vec3 bellyGold = goldColor(0.50 + 0.34 * bp + 0.12 * cyl, (1.0 - bgroove) * 0.34 + 0.32 * pow(bp, 4.0), 1.0) * 0.95;
+    bellyGold *= 0.88 + 0.16 * vnoise(vec2(u * 120.0, t * 12.0));
+    bellyGold += vec3(0.20, 0.15, 0.055) * pow(bp, 6.0) * uGloss;
+    vec3 bellyCol = mix(bellyInk, bellyGold, goldB);
+    bellyCol *= 1.0 - 0.72 * bgroove;
+    bellyCol *= 0.66 + 0.34 * smoothstep(-1.0, -0.50, t);
+    bellyCol *= 0.86 + 0.20 * flowN;
+
+    // ------------------------------------------------------------------ dorsal crest root
+    float csp = u * uScaleRows * 1.62;
+    float csf = fract(csp);
+    float crestShade = 0.35 + 0.45 * (1.0 - csf);
+    vec3 crestCol = mix(ink * 1.15, goldColor(crestShade, 0.25 * (1.0 - csf) + 0.15, 0.95), gildAll * 0.82);
+    crestCol *= 0.72 + 0.42 * (1.0 - csf);
+
+    // ------------------------------------------------------------------ zones
+    float scaleZone = smoothstep(-0.56, -0.40, t) * (1.0 - smoothstep(0.80, 0.91, t));
+    float bellyZone = 1.0 - smoothstep(-0.60, -0.44, t);
+    float crestZone = smoothstep(0.80, 0.91, t);
+    vec3 col = mix(ink, scaleCol, scaleZone);
+    col = mix(col, bellyCol, bellyZone);
+    col = mix(col, crestCol, crestZone);
+
+    // silhouette falloff for round volume
+    col *= 0.60 + 0.40 * smoothstep(1.0, 0.52, at);
+    // subtle wet edge ink pooling
+    float wet = smoothstep(0.86, 0.99, at) * 0.22;
+    col = mix(col, vec3(0.035, 0.030, 0.026), wet * (1.0 - 0.5 * scaleZone));
+
+    float alpha = bodyMask * keep * uAlpha;
+    // soft ink bleed along silhouette
+    float haloIn = smoothstep(1.0, 0.86, at) * 0.0;
+    fragColor = vec4(col, clamp(alpha + haloIn, 0.0, 1.0));
+}
