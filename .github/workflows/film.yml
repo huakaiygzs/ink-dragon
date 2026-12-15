@@ -1,0 +1,92 @@
+name: ink-dragon-film
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'shaders/**'
+      - 'scripts/**'
+      - 'assets/**'
+      - 'render.json'
+      - '.github/workflows/film.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: film-render
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential libegl1-mesa-dev libgl1-mesa-dev libepoxy-dev libgl1-mesa-dri ffmpeg python3-numpy python3-scipy python3-pil fonts-dejavu-core
+      - name: Build renderer
+        run: |
+          mkdir -p build out
+          g++ -O2 -std=c++17 src/main.cpp -o build/ink_dragon -lepoxy -lEGL
+      - name: Synthesize original score
+        run: |
+          time python3 src/audio_synth.py out/audio.wav
+          ls -lh out/audio.wav
+      - name: Render
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          GALLIUM_DRIVER: llvmpipe
+          EGL_PLATFORM: surfaceless
+          LP_NUM_THREADS: '4'
+        run: |
+          read -r MODE SCALE FPS CRF PRESET MAXRATE <<< "$(python3 - <<'PY'
+import json
+c = json.load(open('render.json'))
+print(c.get('mode','preview'), c.get('scale',0.25), c.get('fps',60), c.get('crf',20), c.get('preset','veryfast'), c.get('maxrate','-') or '-')
+PY
+)"
+          STILLS=$(python3 -c "import json;print(','.join(str(x) for x in json.load(open('render.json')).get('stills',[])))")
+          echo "mode=$MODE scale=$SCALE fps=$FPS crf=$CRF preset=$PRESET maxrate=$MAXRATE stills=$STILLS"
+          rm -rf out/shots out/sheet_*.jpg out/preview.mp4 out/ink-dragon-4k60.mp4
+          ./build/ink_dragon --stills "$STILLS" --outdir out/shots --scale "$SCALE"
+          python3 scripts/sheet.py out/shots out
+          if [ "$MODE" = "final" ]; then
+            OUT=out/ink-dragon-4k60.mp4
+            MAXARGS=""
+            if [ "$MAXRATE" != "-" ]; then MAXARGS="--maxrate $MAXRATE"; fi
+            ./build/ink_dragon --video --scale "$SCALE" --fps "$FPS" --start 0 --end 20 --crf "$CRF" --preset "$PRESET" $MAXARGS --audio out/audio.wav --out "$OUT"
+            ls -lh "$OUT"
+            ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,nb_frames,duration,channels,sample_rate -of default=noprint_wrappers=1 "$OUT"
+          elif [ "${PREVIEW_MP4:-0}" = "1" ]; then
+            ./build/ink_dragon --video --scale "$SCALE" --fps "$FPS" --start 0 --end 20 --crf "$CRF" --preset "$PRESET" --audio out/audio.wav --out out/preview.mp4
+            ls -lh out/preview.mp4
+          fi
+      - name: Publish render artifacts to repo
+        run: |
+          mkdir -p renders/stills
+          rm -rf renders/stills/* renders/sheet_*.jpg renders/preview.mp4 renders/ink-dragon-4k60.mp4
+          cp out/sheet_*.jpg renders/ 2>/dev/null || true
+          cp out/stills/*.jpg renders/stills/ 2>/dev/null || true
+          [ -f out/preview.mp4 ] && cp out/preview.mp4 renders/ || true
+          [ -f out/ink-dragon-4k60.mp4 ] && cp out/ink-dragon-4k60.mp4 renders/ || true
+          git config user.name "ink-dragon-bot"
+          git config user.email "ink-dragon-bot@users.noreply.github.com"
+          git add renders
+          git commit -m "Render artifacts: $(date -u +%Y%m%d-%H%M%S)" || echo "nothing to commit"
+          git push
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ink-dragon-render
+          path: |
+            out/sheet_*.jpg
+            out/stills
+            out/preview.mp4
+            out/ink-dragon-4k60.mp4
+          if-no-files-found: ignore
+          retention-days: 14
