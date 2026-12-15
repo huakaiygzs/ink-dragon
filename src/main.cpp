@@ -793,10 +793,19 @@ void drawBodyRibbon(const vector<V2>& P, const vector<float>& Z, const vector<fl
     int NS = (int)P.size() - 1;
     if (NS < 3) return;
     vector<V2> N(NS + 1);
+    vector<float> Wc = W;
     for (int i = 0; i <= NS; i++) {
         int a = max(0, i - 1), b = min(NS, i + 1);
         V2 tan = norm(P[b] - P[a]);
         N[i] = V2(-tan.y, tan.x) * normalSign;
+        // limit local width by local radius of curvature so the ribbon never folds over itself
+        int ca = max(0, i - 3), cb = min(NS, i + 3);
+        V2 v1 = norm(P[i] - P[ca]), v2 = norm(P[cb] - P[i]);
+        float ang = acosf(clampf(dot(v1, v2), -1.0f, 1.0f));
+        if (ang > 1e-3f) {
+            float Rc = (len(P[i] - P[ca]) + len(P[cb] - P[i])) / (2.0f * ang);
+            Wc[i] = min(W[i], 0.60f * Rc);
+        }
     }
     int chunk = 9;
     int nChunks = (NS + chunk - 1) / chunk;
@@ -819,8 +828,8 @@ void drawBodyRibbon(const vector<V2>& P, const vector<float>& Z, const vector<fl
         rngs.push_back({(int)(verts.size() / 4), (c.b - c.a + 1) * 2});
         for (int i = c.a; i <= c.b; i++) {
             float u = (float)i / (float)NS;
-            V2 p0 = P[i] + N[i] * (W[i] * tMin);
-            V2 p1 = P[i] + N[i] * (W[i] * tMax);
+            V2 p0 = P[i] + N[i] * (Wc[i] * tMin);
+            V2 p1 = P[i] + N[i] * (Wc[i] * tMax);
             verts.push_back(p0.x); verts.push_back(p0.y); verts.push_back(u); verts.push_back(tMin);
             verts.push_back(p1.x); verts.push_back(p1.y); verts.push_back(u); verts.push_back(tMax);
         }
@@ -941,42 +950,42 @@ struct LimbBatch {
 void buildLimb(LimbBatch& b, V2 root, V2 tan, V2 ventral, float W, float phase, float t, float curlOff) {
     float w1 = sinf(t * 3.0f + phase), w2 = sinf(t * 3.45f + phase + 1.1f), w3 = sinf(t * 2.7f + phase + 2.3f);
     V2 upDir = norm(ventral * 0.95f - tan * (0.30f + 0.14f * w1));
-    V2 elbow = root + upDir * (2.9f * W);
-    V2 foreDir = norm(rot2(upDir, 0.98f + 0.22f * w2 + curlOff));
-    V2 wrist = elbow + foreDir * (2.5f * W);
-    V2 palm = wrist + foreDir * (0.45f * W);
-    b.capsule(root, elbow, 0.55f * W, 0.0f, 0.0f, 0.42f);
-    b.capsule(elbow, wrist, 0.36f * W, 0.0f, 0.42f, 0.80f);
-    b.capsule(wrist, palm, 0.27f * W, 0.0f, 0.80f, 1.0f);
-    b.capsule(elbow, elbow + upDir * (0.08f * W), 0.41f * W, 0.0f, 0.40f, 0.44f);
-    const float baseAngles[5] = {-0.62f, -0.31f, 0.0f, 0.30f, 0.60f};
-    const float lens[5] = {0.92f, 1.10f, 1.18f, 1.06f, 0.86f};
+    V2 elbow = root + upDir * (2.35f * W);
+    V2 foreDir = norm(rot2(upDir, 0.96f + 0.22f * w2 + curlOff));
+    V2 wrist = elbow + foreDir * (2.05f * W);
+    V2 palm = wrist + foreDir * (0.42f * W);
+    b.capsule(root, elbow, 0.62f * W, 0.0f, 0.0f, 0.42f);
+    b.capsule(elbow, wrist, 0.44f * W, 0.0f, 0.42f, 0.80f);
+    b.capsule(wrist, palm, 0.33f * W, 0.0f, 0.80f, 1.0f);
+    b.capsule(elbow, elbow + upDir * (0.08f * W), 0.49f * W, 0.0f, 0.40f, 0.44f);
+    const float baseAngles[5] = {-0.58f, -0.29f, 0.0f, 0.29f, 0.58f};
+    const float lens[5] = {0.90f, 1.08f, 1.16f, 1.04f, 0.84f};
     for (int k = 0; k < 5; k++) {
-        float ang = baseAngles[k] + 0.10f * sinf(t * 4.2f + phase + k) * w3;
+        float ang = baseAngles[k] + 0.09f * sinf(t * 4.2f + phase + k) * w3;
         float curl = 0.62f + 0.25f * w2 + 0.06f * k;
         V2 cdir = rot2(foreDir, ang);
         V2 cb = palm + cdir * (0.08f * W);
-        V2 cm = cb + rot2(cdir, curl * 0.45f) * (0.52f * W * lens[k]);
-        V2 ct = cm + rot2(cdir, curl) * (0.58f * W * lens[k]);
-        b.capsule(cb, cm, 0.105f * W, 1.0f, 0.0f, 0.5f);
-        b.capsule(cm, ct, 0.068f * W, 1.0f, 0.5f, 1.0f);
+        V2 cm = cb + rot2(cdir, curl * 0.45f) * (0.46f * W * lens[k]);
+        V2 ct = cm + rot2(cdir, curl) * (0.50f * W * lens[k]);
+        b.capsule(cb, cm, 0.120f * W, 1.0f, 0.0f, 0.5f);
+        b.capsule(cm, ct, 0.078f * W, 1.0f, 0.5f, 1.0f);
     }
 }
 
 void buildTailStreamers(LimbBatch& b, V2 tail, V2 tan, V2 nrm, float Wref, float t, float phase, float lenScale) {
-    for (int k = 0; k < 4; k++) {
+    for (int k = 0; k < 3; k++) {
         float fk = float(k);
-        float sw = sinf(t * 2.7f + fk * 1.4f + phase);
+        float sw = sinf(t * 2.7f + fk * 1.5f + phase);
         float sw2 = sinf(t * 3.5f + fk * 0.9f + phase + 1.0f);
-        float side = (fk - 1.5f) * 0.38f;
-        V2 dir = norm(-tan + nrm * side);
-        V2 a = tail - tan * (0.25f * Wref) + nrm * (0.15f * Wref * side);
-        V2 b1 = a + dir * (4.0f * Wref * lenScale) + nrm * (0.85f * Wref * sw);
-        V2 c1 = b1 + norm(dir + nrm * (0.42f * sw2)) * (3.6f * Wref * lenScale) + nrm * (0.55f * Wref * sw);
-        V2 d1 = c1 + norm(dir + nrm * (0.65f * sw)) * (3.2f * Wref * lenScale) + nrm * (0.80f * Wref * sw2);
-        b.capsule(a, b1, 0.46f * Wref, 2.0f, 0.0f, 0.35f);
-        b.capsule(b1, c1, 0.33f * Wref, 2.0f, 0.35f, 0.70f);
-        b.capsule(c1, d1, 0.20f * Wref, 2.0f, 0.70f, 1.0f);
+        float side = (fk - 1.0f) * 0.55f;
+        V2 dir = norm(-tan + nrm * side * 0.7f);
+        V2 a = tail - tan * (0.18f * Wref) + nrm * (0.12f * Wref * side);
+        V2 b1 = a + dir * (3.4f * Wref * lenScale) + nrm * (1.20f * Wref * sw);
+        V2 c1 = b1 + norm(dir + nrm * (0.85f * sw2)) * (3.0f * Wref * lenScale) + nrm * (0.60f * Wref * sw);
+        V2 d1 = c1 + norm(dir + nrm * (1.0f * sw)) * (2.6f * Wref * lenScale) + nrm * (0.70f * Wref * sw2);
+        b.capsule(a, b1, 0.56f * Wref, 2.0f, 0.0f, 0.35f);
+        b.capsule(b1, c1, 0.40f * Wref, 2.0f, 0.35f, 0.70f);
+        b.capsule(c1, d1, 0.24f * Wref, 2.0f, 0.70f, 1.0f);
     }
 }
 
@@ -1026,21 +1035,21 @@ void act3Dragon(float t) {
         V2 tan = norm(V2(dxdu, dydu));
         V2 nrm(-tan.y, tan.x);
         float waveEnv = smoothstep(0.03f, 0.28f, u) * (0.42f + 0.58f * u);
-        float wave = 185.0f * sinf(u * TAU_F * 1.46f - (t - 5.0f) * 2.75f + 0.35f) * waveEnv
-                   + 42.0f * sinf(u * TAU_F * 2.65f - (t - 5.0f) * 3.9f + 1.2f) * waveEnv;
+        float wave = 150.0f * sinf(u * TAU_F * 1.38f - (t - 5.0f) * 2.65f + 0.35f) * waveEnv
+                   + 26.0f * sinf(u * TAU_F * 2.45f - (t - 5.0f) * 3.7f + 1.2f) * waveEnv;
         V2 pos = V2(x, y) + nrm * wave;
         pos.x += camX - 120.0f * rise;
         pos.y += camY - 360.0f * rise;
         P[i] = pos;
         Z[i] = 52.0f * sinf(u * TAU_F * 1.3f + 0.4f - (t - 5.0f) * 0.8f);
-        W[i] = 76.0f * (0.10f + 0.90f * powf(u, 0.60f)) * (0.90f + 0.16f * sinf(u * PI_F)) * (1.0f - 0.10f * smoothstep(0.80f, 1.0f, u));
+        W[i] = 68.0f * (0.10f + 0.90f * powf(u, 0.60f)) * (0.90f + 0.16f * sinf(u * PI_F)) * (1.0f - 0.10f * smoothstep(0.80f, 1.0f, u));
         if (i == NS) headTan = norm(P[NS] - P[NS - 2]);
     }
     BodyParams bp;
     bp.reveal = 0.08f + 1.08f * smoothstep(5.10f, 5.88f, t);
     bp.gildFront = lerpf(1.10f, -0.15f, smoothstep(5.34f, 7.32f, t));
     bp.dissolve = 0.0f;
-    bp.scaleRows = 76.0f; bp.scaleCols = 7.2f; bp.spireRows = 23.0f; bp.ridge = 1.0f; bp.halo = 0.85f;
+    bp.scaleRows = 66.0f; bp.scaleCols = 7.6f; bp.spireRows = 22.0f; bp.ridge = 1.0f; bp.halo = 0.85f;
     bp.alpha = alpha;
     bp.seed = 2.1f;
     bp.gloss = 0.55f + 0.40f * smoothstep(5.8f, 6.7f, t);
@@ -1067,7 +1076,7 @@ void act3Dragon(float t) {
     drawBodyRibbon(P, Z, W, 1.0f, bp, t);
     drawLimbBatch(frontL.v, t, limbGild, alpha * limbVis);
 
-    float S = 315.0f;
+    float S = 355.0f;
     float rotA = atan2f(headTan.y, headTan.x);
     V2 hc = P[NS] + rot2(V2(0.10f, -0.03f) * S, rotA);
     float headAlpha = smoothstep(5.16f, 5.50f, t);
@@ -1130,15 +1139,15 @@ void act5Dragon(float t) {
     float ph = t - 12.0f;
     for (int i = 0; i <= NS; i++) {
         float u = (float)i / (float)NS;
-        float x = 1920.0f + 730.0f * sinf(u * 7.2f + 0.5f + ph * 1.06f) + 175.0f * sinf(u * 14.2f - ph * 1.80f + 0.6f);
-        float y = 1080.0f + 700.0f * sinf(u * 5.8f + 1.2f + ph * 0.90f) - 112.0f * sinf(u * 12.2f + ph * 1.42f);
+        float x = 1920.0f + 760.0f * sinf(u * 7.6f + 0.5f + ph * 1.05f) + 80.0f * sinf(u * 13.8f - ph * 1.70f + 0.6f);
+        float y = 1080.0f + 720.0f * sinf(u * 6.1f + 1.2f + ph * 0.88f) - 70.0f * sinf(u * 11.0f + ph * 1.35f);
         P[i] = V2(x, y);
         Z[i] = 1.5f * sinf(u * TAU_F * 1.08f + ph * 0.35f);
-        W[i] = 196.0f * (0.86f + 0.16f * sinf(u * 9.0f - ph * 1.9f + 1.0f)) * (0.92f + 0.08f * sinf(u * 23.0f + 0.7f));
+        W[i] = 158.0f * (0.86f + 0.16f * sinf(u * 9.0f - ph * 1.9f + 1.0f)) * (0.92f + 0.08f * sinf(u * 23.0f + 0.7f));
     }
     BodyParams bp;
     bp.reveal = 1.1f; bp.gildFront = -0.25f; bp.dissolve = 0.0f;
-    bp.scaleRows = 86.0f; bp.scaleCols = 8.2f; bp.spireRows = 27.0f; bp.ridge = 1.0f; bp.halo = 0.55f;
+    bp.scaleRows = 92.0f; bp.scaleCols = 9.6f; bp.spireRows = 28.0f; bp.ridge = 1.0f; bp.halo = 0.65f;
     bp.alpha = alpha; bp.seed = 5.6f;
     bp.gloss = 1.05f + 0.35f * sinf(ph * 3.0f);
     drawBodyRibbon(P, Z, W, 1.0f, bp, t);
@@ -1248,6 +1257,7 @@ void renderFrame(float t) {
     glUseProgram(pFx);
     set2f(pFx, "uRes", (float)W, (float)H);
     set1f(pFx, "uT", t);
+    set1f(pFx, "uLayer", 0.0f);
     glBindVertexArray(fullVAO);
     glDrawArrays(GL_TRIANGLES, 0, 3);
 
@@ -1285,6 +1295,18 @@ void renderFrame(float t) {
     }
     if (t > 16.84f) {
         drawParticles(5, 9000, t, V2(0, 0), 0.0f, 1.0f, 31.1f, 0.0f, 1.0f, 1.15f, false);
+    }
+
+    // 5b) foreground clouds, shockwaves and speed flashes in front of the dragon
+    if (t > 4.95f && t < 17.10f) {
+        bindScene();
+        glEnable(GL_BLEND); glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        glUseProgram(pFx);
+        set2f(pFx, "uRes", (float)W, (float)H);
+        set1f(pFx, "uT", t);
+        set1f(pFx, "uLayer", 1.0f);
+        glBindVertexArray(fullVAO);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
     }
 
     // 6) cinnabar seal last, as on a finished scroll

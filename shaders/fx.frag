@@ -1,5 +1,6 @@
 uniform vec2 uRes;
 uniform float uT;
+uniform float uLayer;
 out vec4 fragColor;
 
 // premultiplied "over" helper
@@ -19,12 +20,12 @@ vec4 act1Fx(vec2 p, float t) {
 
     // ---------------- falling drop ----------------
     if (t > 0.02 && t < 1.46) {
-        float grow = smoothstep(0.02, 0.44, t);
+        float grow = smoothstep(0.02, 0.42, t);
         float hover = 1.0 + 0.025 * sin(t * 3.4);
         float fallP = clamp((t - 0.92) / 0.50, 0.0, 1.0);
-        float dropY = 1540.0 + 7.0 * sin(t * 2.6) - 360.0 * pow(fallP, 1.85);
-        float rx = 86.0 * grow * hover * (1.0 - 0.075 * fallP);
-        float ry = 86.0 * grow * hover * (1.0 + 0.19 * fallP);
+        float dropY = 1512.0 + 7.0 * sin(t * 2.6) - 332.0 * pow(fallP, 1.85);
+        float rx = 104.0 * grow * hover * (1.0 - 0.075 * fallP);
+        float ry = 104.0 * grow * hover * (1.0 + 0.19 * fallP);
         vec2 dc = vec2(1920.0, dropY);
         vec2 rel = (q - dc) / vec2(rx, ry);
         float dist = length(rel);
@@ -39,8 +40,8 @@ vec4 act1Fx(vec2 p, float t) {
             over(oc, oa, vec3(0.05, 0.045, 0.04), tw * 0.35 * fallP * present);
         }
         // soft wet aura
-        if (sd < 80.0) {
-            float aura = exp(-max(sd, 0.0) / 26.0) * 0.20 * present;
+        if (sd < 110.0) {
+            float aura = exp(-max(sd, 0.0) / 30.0) * 0.18 * present;
             over(oc, oa, vec3(0.30, 0.23, 0.17), aura);
             // body
             if (sd < 3.0) {
@@ -286,10 +287,10 @@ vec4 cranesFx(vec2 p, float t) {
 // ===========================================================================
 // ACT III / IV / V — impact shockwaves, light bursts and speed flashes
 // ===========================================================================
-vec4 shockwavesFx(vec2 p, float t) {
+vec4 shockwavesFx(vec2 p, float t, float layer) {
     vec3 C = vec3(0.0); float A = 0.0;
-    // Act III : ink shockwave as the dragon erupts from the valley
-    {
+    if (layer < 0.5) {
+        // Act III : ink shockwave as the dragon erupts from the valley
         float tp = t - 4.99;
         if (tp > 0.0 && tp < 0.95) {
             vec2 d = p - vec2(1920.0, 960.0);
@@ -302,51 +303,104 @@ vec4 shockwavesFx(vec2 p, float t) {
             float al = ring * n * exp(-tp * 2.8) * smoothstep(0.0, 0.05, tp) * 0.7;
             C += vec3(0.055, 0.046, 0.038) * al;
             A = max(A, al * 0.9);
-            // secondary thin rings
             for (int k = 1; k <= 2; k++) {
                 float R2 = R * (1.0 - 0.16 * float(k));
                 float r2 = smoothstep(8.0, 0.0, abs(r - R2)) * n * exp(-tp * (3.1 + 0.5 * float(k))) * 0.32;
                 C += vec3(0.08, 0.065, 0.05) * r2;
             }
         }
-    }
-    // Act IV : roar pulses
-    for (int i = 0; i < 3; i++) {
-        float fi = float(i);
-        float t0 = 10.53 + fi * 0.42;
-        float tp = t - t0;
-        if (tp > 0.0 && tp < 0.95) {
-            vec2 c0 = vec2(1920.0, 760.0 + fi * 40.0);
-            vec2 d = p - c0;
-            float r = length(d);
-            float R = 200.0 + 2050.0 * pow(tp, 0.76);
-            float w = 10.0 + 56.0 * exp(-tp * 4.6);
-            float ang = atan(d.y, d.x);
-            float nn = fbm3(vec2(ang * 4.0 + fi * 2.0, r * 0.0030 - tp * 1.5));
-            float broken = smoothstep(0.28, 0.65, nn + 0.25 * sin(ang * 9.0 + fi * 1.7));
-            float ring = smoothstep(w, 0.0, abs(r - R));
-            float fade = exp(-tp * 2.6) * smoothstep(0.0, 0.025, tp);
-            float a = ring * (0.35 + 0.65 * broken) * fade;
-            // hot inner rim + soft outer glow
-            C += vec3(1.0, 0.86, 0.62) * a * 0.58;
-            C += vec3(1.0, 0.72, 0.34) * smoothstep(w * 2.7, 0.0, abs(r - R)) * fade * 0.18;
-            float R2 = R * 0.87;
-            C += vec3(1.0, 0.90, 0.72) * smoothstep(6.0, 0.0, abs(r - R2)) * fade * 0.26 * (0.4 + 0.6 * broken);
-            A = max(A, a * 0.30);
-            // radial light streaks for the main blast
-            if (i == 0 && tp < 0.55) {
-                float st = pow(abs(sin(ang * 16.0 + 2.0 * nn + tp * 3.0)), 26.0);
-                float sl = st * smoothstep(350.0, 900.0, r) * (1.0 - smoothstep(900.0, 2200.0, r)) * exp(-tp * 5.5);
-                C += vec3(1.0, 0.82, 0.6) * sl * 0.35;
+    } else {
+        // Act IV : roar pulses emanating from the open maw, drawn in front of the dragon
+        for (int i = 0; i < 3; i++) {
+            float fi = float(i);
+            float t0 = 10.53 + fi * 0.42;
+            float tp = t - t0;
+            if (tp > 0.0 && tp < 0.98) {
+                vec2 c0 = vec2(1920.0, 690.0 + fi * 26.0);
+                vec2 d = p - c0;
+                float r = length(d);
+                float R = 210.0 + 2250.0 * pow(tp, 0.76);
+                float w = 12.0 + 62.0 * exp(-tp * 4.6);
+                float ang = atan(d.y, d.x);
+                float nn = fbm3(vec2(ang * 4.0 + fi * 2.0, r * 0.0030 - tp * 1.5));
+                float broken = smoothstep(0.26, 0.62, nn + 0.25 * sin(ang * 9.0 + fi * 1.7));
+                float ring = smoothstep(w, 0.0, abs(r - R));
+                float fade = exp(-tp * 2.5) * smoothstep(0.0, 0.025, tp);
+                float a = ring * (0.35 + 0.65 * broken) * fade;
+                C += vec3(1.0, 0.87, 0.64) * a * 0.66;
+                C += vec3(1.0, 0.72, 0.34) * smoothstep(w * 2.8, 0.0, abs(r - R)) * fade * 0.20;
+                float R2 = R * 0.86;
+                C += vec3(1.0, 0.90, 0.72) * smoothstep(7.0, 0.0, abs(r - R2)) * fade * 0.30 * (0.4 + 0.6 * broken);
+                if (i == 0 && tp < 0.55) {
+                    float st = pow(abs(sin(ang * 16.0 + 2.0 * nn + tp * 3.0)), 26.0);
+                    float sl = st * smoothstep(350.0, 900.0, r) * (1.0 - smoothstep(900.0, 2300.0, r)) * exp(-tp * 5.5);
+                    C += vec3(1.0, 0.82, 0.6) * sl * 0.38;
+                }
             }
         }
-    }
-    // Act V flash at entrance and exit of the body-run
-    {
+        // Act V flash at entrance and exit of the body-run
         float fa = (t - 12.03) / 0.065;
         float fb = (t - 14.0) / 0.075;
         float fl = exp(-fa * fa) + 0.75 * exp(-fb * fb);
-        C += vec3(1.0, 0.93, 0.80) * fl * 0.42;
+        C += vec3(1.0, 0.93, 0.80) * fl * 0.46;
+    }
+    return vec4(C, clamp(A, 0.0, 1.0));
+}
+
+// foreground mist / clouds / speed streaks that pass in front of the dragon
+vec4 foregroundFx(vec2 p, float t) {
+    vec3 C = vec3(0.0); float A = 0.0;
+    vec2 uv = p / 2160.0;
+    // Act III : cloud sea drifting in front of the dragon's tail and the valley
+    if (t > 5.0 && t < 8.30) {
+        float k = smoothstep(5.0, 5.8, t) * (1.0 - smoothstep(7.82, 8.25, t));
+        float low = exp(-pow((p.y / 2160.0 - 0.07) / 0.20, 2.0));
+        float n = fbm4(uv * vec2(2.4, 3.4) + vec2(t * 0.12, -t * 0.06) + 3.0);
+        float n2 = fbm4(uv * vec2(5.0, 6.5) + vec2(-t * 0.20, t * 0.11) + 9.0);
+        float cl = smoothstep(0.42, 0.72, n * 0.68 + n2 * 0.42) * low * k;
+        over(C, A, vec3(0.966, 0.949, 0.906), clamp(cl * 1.25, 0.0, 0.80));
+    }
+    // Act IV : parting clouds around the hero head, then radial rush lines before the body-run
+    if (t > 8.70 && t < 12.06) {
+        float k = smoothstep(8.70, 9.40, t) * (1.0 - smoothstep(11.90, 12.06, t));
+        vec2 rel = (p - vec2(1920.0, 1110.0)) / vec2(1520.0, 860.0);
+        float rr = length(rel);
+        float n = fbm4(uv * vec2(2.2, 3.2) + vec2(t * 0.10, -t * 0.05) + 4.0);
+        vec2 w = vec2(fbm3(uv * 1.8 + vec2(t * 0.06, 0.0)), fbm3(uv * 1.8 + vec2(5.0, t * 0.08)));
+        float n2 = fbm4(uv * 3.0 + w * 1.5 + vec2(-t * 0.14, t * 0.08));
+        float ringMask = smoothstep(0.36, 0.88, rr) * (0.34 + 0.66 * smoothstep(0.36, 0.72, n * 0.65 + n2 * 0.45));
+        float low = exp(-pow((p.y / 2160.0 - 0.05) / 0.19, 2.0));
+        float cl = clamp((ringMask * 0.52 + low * 0.86) * smoothstep(0.34, 0.70, n * 0.60 + n2 * 0.50) * k, 0.0, 0.86);
+        over(C, A, vec3(0.965, 0.948, 0.905), cl);
+        float sp = smoothstep(11.68, 11.90, t) * (1.0 - smoothstep(11.99, 12.06, t));
+        if (sp > 0.001) {
+            float a2 = atan(p.y - 1100.0, p.x - 1920.0);
+            float r2 = length((p - vec2(1920.0, 1100.0)) * vec2(0.92, 1.0));
+            float lines = pow(abs(sin(a2 * 21.0 + 2.0 * sin(a2 * 5.0 + t * 4.0))), 18.0);
+            float m = smoothstep(0.10, 0.50, r2 / 1100.0) * (1.0 - smoothstep(1.20, 1.70, r2 / 1100.0));
+            C += vec3(1.0, 0.94, 0.82) * lines * m * sp * 0.44;
+        }
+    }
+    // Act V : fast pale mist streaks sweeping past the camera
+    if (t > 11.96 && t < 14.08) {
+        float k = smoothstep(11.96, 12.14, t) * (1.0 - smoothstep(13.84, 14.08, t));
+        float n = fbm4(vec2(uv.x * 1.4 - t * 0.52, uv.y * 4.0 + 1.0));
+        float n2 = fbm4(vec2(uv.x * 3.2 - t * 1.05, uv.y * 8.0 + 4.0));
+        float st = smoothstep(0.55, 0.82, n * 0.65 + n2 * 0.40) * smoothstep(0.12, 0.55, abs(uv.x - 0.5) * 1.8);
+        over(C, A, vec3(0.975, 0.962, 0.93), st * k * 0.52);
+    }
+    // Act VI : warm cloud veil around the enso as the dragon turns to ink
+    if (t > 14.85 && t < 17.06) {
+        float k = smoothstep(14.85, 15.35, t) * (1.0 - smoothstep(16.72, 17.06, t));
+        vec2 rel = p - vec2(1950.0, 1035.0);
+        float rr = length(rel) / 690.0;
+        float n = fbm4(uv * vec2(2.3, 3.4) + vec2(t * 0.10, -t * 0.07) + 7.0);
+        float n2 = fbm4(uv * vec2(4.6, 6.8) + vec2(-t * 0.16, t * 0.10) + 2.0);
+        float halo = exp(-pow((rr - 1.02) / 0.38, 2.0));
+        float cl = halo * smoothstep(0.40, 0.74, n * 0.66 + n2 * 0.42) * k;
+        over(C, A, vec3(0.952, 0.925, 0.872), cl * 0.46);
+        float goldH = exp(-pow((rr - 1.0) / 0.20, 2.0)) * smoothstep(0.40, 0.75, fbm3(uv * 7.0 + vec2(t * 0.30, 0.0))) * k;
+        C += vec3(0.46, 0.30, 0.10) * goldH * 0.22;
     }
     return vec4(C, clamp(A, 0.0, 1.0));
 }
@@ -355,13 +409,20 @@ void main() {
     vec2 p = gl_FragCoord.xy / uRes * vec2(3840.0, 2160.0);
     float t = uT;
     vec4 res = vec4(0.0);
-    if (t < 3.05) {
-        res = act1Fx(p, t);
-    } else if (t < 5.35) {
-        res = cranesFx(p, t);
+    if (uLayer < 0.5) {
+        if (t < 3.05) {
+            res = act1Fx(p, t);
+        } else if (t < 5.35) {
+            res = cranesFx(p, t);
+        }
+        vec4 sw = shockwavesFx(p, t, 0.0);
+        res.rgb += sw.rgb;
+        res.a = max(res.a, sw.a);
+    } else {
+        res = foregroundFx(p, t);
+        vec4 sw = shockwavesFx(p, t, 1.0);
+        res.rgb += sw.rgb;
+        res.a = max(res.a, sw.a);
     }
-    vec4 sw = shockwavesFx(p, t);
-    res.rgb += sw.rgb + sw.a * vec3(0.0);
-    res.a = max(res.a, sw.a);
     fragColor = res;
 }

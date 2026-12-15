@@ -95,47 +95,47 @@ void main() {
     float streak = fbm3(vec2(u * uScaleRows * 1.1 - uT * 2.6, t * 9.0 + 5.0));
     ink *= 0.88 + 0.24 * smoothstep(0.35, 0.7, streak);
 
-    // ------------------------------------------------------------------ overlapping scales
+    // ------------------------------------------------------------------ overlapping scalloped scales
     float sx = u * uScaleRows;
-    float sy = (t - 0.10) * uScaleCols;
+    float sy = (t - 0.06) * uScaleCols;
     float off = (mod(floor(sx), 2.0) < 0.5) ? 0.0 : 0.5;
     vec2 gg = vec2(sy + off, sx);
-    float row = floor(gg.y);
-    float fy = fract(gg.y);
     float fx = fract(gg.x) - 0.5;
-    vec2 cell = floor(gg);
-    float r = length(vec2(fx * 1.02, (fy - 0.52) * 0.94));
-    float edge = smoothstep(0.55, 0.74, r);
-    float rim = smoothstep(0.40, 0.52, r) * (1.0 - smoothstep(0.54, 0.66, r));
-    vec2 ln = normalize(vec2(fx, (fy - 0.42) * 0.9) + vec2(1e-5));
-    float diff = 0.52 + 0.48 * clamp(dot(ln, normalize(vec2(-0.48, 0.82))), -1.0, 1.0);
-    float spec = pow(clamp(dot(ln, normalize(vec2(-0.32, 0.94))), 0.0, 1.0), 9.0);
+    float fy = fract(gg.y);
+    float bnd = 0.12 + 0.58 * pow(abs(fx) * 2.0, 1.55);
+    float rel = fy - bnd;
+    vec2 cell = floor(gg) + ((rel < 0.0) ? vec2(0.0, -1.0) : vec2(0.0));
+    float arc = smoothstep(0.105, 0.0, abs(rel));
     float cellR = hash21(cell + uSeed * 17.3);
     float cellR2 = hash21(cell * 1.37 + 4.1 + uSeed);
-    float glintWave = pow(0.5 + 0.5 * sin(sx * 0.55 + t * 2.0 - uT * 5.2 + cellR * 23.0 + uSeed * 3.0), 10.0);
-    float gold = smoothstep(uGildFront - 0.02, uGildFront + 0.02, u - cellR2 * 0.075 + (fineN - 0.5) * 0.035);
+    float sideN = 2.0 * fx;
+    float plate = smoothstep(0.0, 0.74, rel);
+    float diff = clamp(0.40 + 0.58 * plate + 0.16 * (-sideN) * (0.35 + 0.65 * plate), 0.0, 1.0);
+    float spec = pow(clamp(1.0 - abs(sideN + 0.32) * 1.65, 0.0, 1.0), 6.0) * smoothstep(0.10, 0.78, rel);
+    float glintWave = pow(0.5 + 0.5 * sin(sx * 0.50 + t * 1.8 - uT * 5.2 + cellR * 23.0 + uSeed * 3.0), 10.0);
+    float gold = smoothstep(uGildFront - 0.02, uGildFront + 0.02, u - cellR2 * 0.065 + (fineN - 0.5) * 0.03);
     // embossed ink scales before gilding
-    vec3 sInk = ink * (0.68 + 0.56 * diff) * (1.0 - 0.58 * edge);
-    sInk += vec3(0.085, 0.068, 0.046) * spec * (1.0 - edge);
-    sInk += vec3(0.30, 0.21, 0.085) * glintWave * 0.45 * uGloss * (1.0 - edge);
+    vec3 sInk = ink * (0.62 + 0.64 * diff);
+    sInk *= 1.0 - 0.58 * arc;
+    sInk += vec3(0.085, 0.068, 0.046) * spec * (1.0 - arc);
+    sInk += vec3(0.30, 0.21, 0.085) * glintWave * 0.45 * uGloss * (1.0 - arc);
     // golden scales
-    float gShade = diff * (0.98 - 0.34 * edge);
-    float gSpec = spec * (1.0 - 0.82 * edge) + glintWave * (0.30 + 0.55 * uGloss) * (1.0 - 0.5 * edge);
+    float gShade = diff * (0.98 - 0.16 * arc);
+    float gSpec = spec * (1.0 - 0.55 * arc) + glintWave * (0.28 + 0.50 * uGloss) * (1.0 - 0.4 * arc);
     vec3 sGold = goldColor(gShade, gSpec, 1.0);
-    sGold *= 0.84 + 0.24 * cellR + 0.10 * (flowN - 0.5);
-    sGold += goldColor(0.92, 0.35, 1.0) * rim * 0.25;
+    sGold *= 0.86 + 0.22 * cellR + 0.10 * (flowN - 0.5);
     // fine hammered micro-texture on each scale
-    float micro = vnoise(vec2(fx * 9.0 + cellR * 40.0, fy * 7.0 + sx * 2.0));
+    float micro = vnoise(vec2(fx * 11.0 + cellR * 40.0, rel * 9.0 + sx * 2.0));
     sGold *= 0.90 + 0.16 * micro;
     // crisp specular glint sweeping along the body
     float sweep = pow(max(0.0, 1.0 - abs(u * 3.0 - (uT * 0.8 + uSeed) - 0.1) * 2.2), 3.0);
-    sGold += vec3(0.24, 0.18, 0.07) * sweep * spec * 0.6 * (1.0 - edge);
-    // edge gaps stay dark ink regardless of gilding
-    sGold = mix(sGold, ink * 0.75, edge * 0.62);
+    sGold += vec3(0.24, 0.18, 0.07) * sweep * (spec * 0.6 + 0.25 * plate) * (1.0 - arc);
+    // the curved groove between overlapping scales stays dark ink
+    sGold = mix(sGold, ink * 0.58, arc * 0.72);
     vec3 scaleCol = mix(sInk, sGold, gold);
     // enhance gilding transition: a thin bright frontier
-    float frontier = smoothstep(0.10, 0.0, abs((u - cellR2 * 0.075) - uGildFront));
-    scaleCol += vec3(0.40, 0.28, 0.10) * frontier * (0.25 + 0.75 * spec) * uGloss;
+    float frontier = smoothstep(0.10, 0.0, abs((u - cellR2 * 0.065) - uGildFront));
+    scaleCol += vec3(0.40, 0.28, 0.10) * frontier * (0.25 + 0.75 * spec) * uGloss * (1.0 - arc);
 
     // ------------------------------------------------------------------ golden belly plates
     float bp = fract(u * uScaleRows * 1.42 + 0.035 * sin(t * 3.0) + 0.10);

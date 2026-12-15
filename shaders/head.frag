@@ -59,6 +59,20 @@ float bezSDF(vec2 p, vec2 a, vec2 b, vec2 c, vec2 d, float r0, float r1) {
     return outD;
 }
 
+float bezSDF4(vec2 p, vec2 a, vec2 b, vec2 c, vec2 d, float r0, float r1) {
+    float outD = 1e5;
+    vec2 prev = a;
+    for (int i = 1; i <= 4; i++) {
+        float t = float(i) / 4.0;
+        vec2 cur = bez(a, b, c, d, t);
+        float ra = mix(r0, r1, float(i - 1) / 4.0);
+        float rb = mix(r0, r1, t);
+        outD = min(outD, sdCapsule(p, prev, cur, ra, rb));
+        prev = cur;
+    }
+    return outD;
+}
+
 void drawGoldChain(inout vec3 C, inout float A, vec2 q, vec2 a, vec2 b, vec2 c, vec2 d,
                    float r0, float r1, float gild, float aa, float seed, float glow) {
     float dist = chain4(q, a, b, c, d, r0, r1);
@@ -90,7 +104,7 @@ void drawWhiskerB(inout vec3 C, inout float A, vec2 q, vec2 a, vec2 b, vec2 c, v
     vec3 ivory = mix(vec3(0.52, 0.44, 0.28), vec3(0.985, 0.94, 0.80), clamp(0.35 + 0.55 * core + 0.15 * (n - 0.5), 0.0, 1.0));
     vec3 gold = goldM(0.50 + 0.42 * core + 0.12 * (n - 0.5), core * core * 0.55);
     vec3 inkC = mix(vec3(0.035, 0.032, 0.030), vec3(0.17, 0.135, 0.085), 0.30 + 0.45 * core);
-    vec3 col = mix(inkC, mix(ivory, gold, clamp(gild, 0.0, 1.0)), clamp(gild, 0.0, 1.0) * smoothstep(0.05, 0.45, core + 0.25));
+    vec3 col = mix(inkC, mix(ivory, gold, clamp(gild, 0.0, 1.0) * 0.88 + 0.12), clamp(gild, 0.0, 1.0) * smoothstep(0.0, 0.35, core + 0.22));
     col *= 0.76 + 0.32 * core;
     col += vec3(0.22, 0.16, 0.06) * core * core * 0.30 * gild;
     put(C, A, fill * 0.97, col);
@@ -98,7 +112,7 @@ void drawWhiskerB(inout vec3 C, inout float A, vec2 q, vec2 a, vec2 b, vec2 c, v
 
 void drawLock(inout vec3 C, inout float A, vec2 q, vec2 a, vec2 b, vec2 c, vec2 d,
               float r0, float r1, vec3 inkCol, vec3 gCol, float goldAmt, float aa, float seed) {
-    float dist = chain4(q, a, b, c, d, r0, r1);
+    float dist = bezSDF4(q, a, b, c, d, r0, r1);
     if (dist > aa * 6.0 + 0.02) return;
     float fill = smoothstep(aa * 1.5, -aa * 1.5, dist);
     float n1 = fbm2(vec2(seed + q.x * 3.6, q.y * 4.4 + seed * 1.3));
@@ -128,11 +142,11 @@ vec3 armorColor(vec2 q, float gild, float sc, float seed, out float edgeOut) {
     float cr = hash21(cell + seed * 5.7);
     vec3 gold = goldM(diff * (1.0 - 0.32 * edge), spec * (1.0 - 0.84 * edge) + 0.12 * cr);
     gold *= 0.86 + 0.22 * cr + 0.08 * vnoise(q * 17.0 + seed);
-    vec3 ink = mix(vec3(0.022, 0.020, 0.019), vec3(0.135, 0.104, 0.070), 0.24 + 0.38 * diff);
+    vec3 ink = mix(vec3(0.022, 0.020, 0.019), vec3(0.115, 0.088, 0.060), 0.22 + 0.34 * diff);
     ink *= 1.0 - 0.46 * edge;
-    ink += vec3(0.060, 0.048, 0.032) * spec * (1.0 - edge);
-    vec3 col = mix(ink, gold, clamp(gild, 0.0, 1.0));
-    col = mix(col, ink * 0.62, edge * 0.34);
+    ink += vec3(0.055, 0.044, 0.030) * spec * (1.0 - edge);
+    vec3 col = mix(ink, gold, clamp(gild, 0.0, 1.0) * 0.90);
+    col = mix(col, ink * 0.62, edge * 0.40);
     return col;
 }
 
@@ -275,7 +289,7 @@ vec4 headFront(vec2 q) {
         float stripe = exp(-sxm * sxm) * smoothstep(0.42, 0.02, q.y);
         float gAmt = gild * goldZone * (1.0 - 0.72 * stripe) * 0.86;
         float eo;
-        vec3 acol = armorColor(q, gAmt, 1.05, 2.3, eo);
+        vec3 acol = armorColor(q, gAmt, 1.28, 2.3, eo);
         acol *= 0.76 + 0.32 * smoothstep(-0.44, 0.24, q.y);
         put(C, A, fillH, acol);
         // snout wrinkles
@@ -350,7 +364,7 @@ vec4 headFront(vec2 q) {
         float fillJ = smoothstep(aa * 1.5, -aa * 1.5, dJaw);
         float gAmtJ = gild * (0.30 + 0.50 * smoothstep(0.0, 0.30, abs(q.x))) * 0.85;
         float eo;
-        vec3 jc = armorColor(q - vec2(0.0, yj), gAmtJ, 1.32, 5.1, eo);
+        vec3 jc = armorColor(q - vec2(0.0, yj), gAmtJ, 1.52, 5.1, eo);
         jc *= 0.70 + 0.36 * smoothstep(yj - 0.10, yj + 0.08, q.y);
         put(C, A, fillJ, jc);
         float lipD = sdEllipse(q - vec2(0.0, yj), vec2(0.352, 0.120));
@@ -512,11 +526,11 @@ vec4 headSide(vec2 q) {
 
     // ---------------- mane volume behind the skull ----------------
     {
-        float dm = sdEllipse(q - vec2(-0.40, 0.18), vec2(0.36, 0.36));
-        dm = smin(dm, sdEllipse(q - vec2(-0.52, 0.36), vec2(0.28, 0.22)), 0.10);
-        dm = smin(dm, sdEllipse(q - vec2(-0.56, -0.02), vec2(0.28, 0.28)), 0.10);
-        dm = smin(dm, sdEllipse(q - vec2(-0.46, -0.26), vec2(0.26, 0.22)), 0.10);
-        drawManeCloud(C, A, q, dm, inkCol, aa, 5.7, 0.93);
+        float dm = sdEllipse(q - vec2(-0.36, 0.20), vec2(0.30, 0.30));
+        dm = smin(dm, sdEllipse(q - vec2(-0.50, 0.36), vec2(0.22, 0.18)), 0.10);
+        dm = smin(dm, sdEllipse(q - vec2(-0.52, -0.04), vec2(0.24, 0.24)), 0.10);
+        dm = smin(dm, sdEllipse(q - vec2(-0.42, -0.24), vec2(0.22, 0.18)), 0.10);
+        drawManeCloud(C, A, q, dm, inkCol, aa, 5.7, 0.82);
     }
 
     // ---------------- mane locks streaming backward ----------------
@@ -565,7 +579,7 @@ vec4 headSide(vec2 q) {
         float gym = (q.y - 0.22 - 0.16 * q.x) / 0.105;
         goldZone *= 1.0 - 0.60 * exp(-gym * gym) * smoothstep(0.72, 0.22, q.x);
         float eo;
-        vec3 acol = armorColor(q, gild * goldZone, 1.08, 3.7, eo);
+        vec3 acol = armorColor(q, gild * goldZone, 1.30, 3.7, eo);
         acol *= 0.74 + 0.34 * smoothstep(-0.20, 0.28, q.y);
         put(C, A, fillH, acol);
         // dark muzzle bands
@@ -621,7 +635,7 @@ vec4 headSide(vec2 q) {
         float fillJ = smoothstep(aa * 1.5, -aa * 1.5, dJaw);
         float gAmtJ = gild * (0.34 + 0.52 * smoothstep(0.05, 0.45, qj.x - 0.18));
         float eo;
-        vec3 jc = armorColor(qj - vec2(0.36, -0.130), gAmtJ, 1.28, 6.3, eo);
+        vec3 jc = armorColor(qj - vec2(0.36, -0.130), gAmtJ, 1.48, 6.3, eo);
         jc *= 0.68 + 0.38 * smoothstep(-0.27, -0.03, qj.y);
         put(C, A, fillJ, jc);
         float lipD = sdEllipse(qj - vec2(0.36, -0.130), vec2(0.416, 0.092));
