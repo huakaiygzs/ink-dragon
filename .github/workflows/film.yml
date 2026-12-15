@@ -71,6 +71,7 @@ jobs:
           fi
       - name: Attach final film to GitHub Release
         if: ${{ hashFiles('out/ink-dragon-4k60.mp4') != '' }}
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

@@ -356,10 +356,10 @@ vec4 headFront(vec2 q) {
     dJaw = smin(dJaw, sdEllipse(q - vec2(0.0, yj - 0.035), vec2(0.255, 0.112)), 0.055);
     if (dJaw < aa * 2.5) {
         float fillJ = smoothstep(aa * 1.5, -aa * 1.5, dJaw);
-        float gAmtJ = gild * (0.30 + 0.50 * smoothstep(0.0, 0.30, abs(q.x))) * 0.85;
+        float gAmtJ = gild * (0.20 + 0.42 * smoothstep(0.0, 0.30, abs(q.x))) * 0.75;
         float eo;
-        vec3 jc = armorColor(q - vec2(0.0, yj), gAmtJ, 1.52, 5.1, eo);
-        jc *= 0.70 + 0.36 * smoothstep(yj - 0.10, yj + 0.08, q.y);
+        vec3 jc = armorColor(q - vec2(0.0, yj), gAmtJ, 1.86, 5.1, eo);
+        jc *= 0.62 + 0.34 * smoothstep(yj - 0.10, yj + 0.08, q.y);
         put(C, A, fillJ, jc);
         float lipD = sdEllipse(q - vec2(0.0, yj), vec2(0.352, 0.120));
         float lip = smoothstep(aa * 2.2, aa * 0.7, abs(lipD + 0.010)) * smoothstep(yj + 0.015, yj + 0.055, q.y);
