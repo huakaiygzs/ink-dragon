@@ -39,6 +39,7 @@ static inline V2 rot2(V2 a, float ang) { float c = cosf(ang), s = sinf(ang); ret
 static inline float clampf(float v, float a, float b) { return v < a ? a : (v > b ? b : v); }
 static inline float smoothstep(float a, float b, float x) { float t = clampf((x - a) / (b - a), 0.0f, 1.0f); return t * t * (3.0f - 2.0f * t); }
 static inline float lerp(float a, float b, float t) { return a + (b - a) * t; }
+static inline float lerpf(float a, float b, float t) { return a + (b - a) * t; }
 static inline float fractf(float x) { return x - floorf(x); }
 static inline float hash11(float p) { p = fractf(p * 0.1031f); p *= p + 33.33f; p *= p + p; return fractf(p); }
 
@@ -663,7 +664,7 @@ void compositeInk(float t) {
     // full canvas square in page coordinates
     V2 minP(CANVAS_CENTER_PAGE.x - 1024.0f, CANVAS_CENTER_PAGE.y - 1024.0f);
     V2 maxP(CANVAS_CENTER_PAGE.x + 1024.0f, CANVAS_CENTER_PAGE.y + 1024.0f);
-    float v[20] = {
+    float v[24] = {
         minP.x, minP.y, 0.0f, 0.0f,
         maxP.x, minP.y, 1.0f, 0.0f,
         maxP.x, maxP.y, 1.0f, 1.0f,
