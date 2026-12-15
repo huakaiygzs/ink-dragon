@@ -1,6 +1,6 @@
 // Minimal EGL + OpenGL probe used to validate the headless render environment.
 #include <EGL/egl.h>
-#include <GL/glew.h>
+#include <epoxy/gl.h>
 #include <cstdio>
 #include <vector>
 #include <chrono>
@@ -32,9 +32,6 @@ int main() {
     EGLContext ctx = eglCreateContext(dpy, cfg, EGL_NO_CONTEXT, ctxAttr);
     if (ctx == EGL_NO_CONTEXT) { printf("no context 0x%x\n", eglGetError()); return 1; }
     if (!eglMakeCurrent(dpy, surf, surf, ctx)) { printf("make current failed 0x%x\n", eglGetError()); return 1; }
-    glewExperimental = GL_TRUE;
-    GLenum g = glewInit();
-    if (g != GLEW_OK) { printf("glew err %s\n", glewGetErrorString(g)); return 1; }
     printf("GL_VERSION=%s\nGL_RENDERER=%s\nGL_VENDOR=%s\n", glGetString(GL_VERSION), glGetString(GL_RENDERER), glGetString(GL_VENDOR));
 
     // 4K FBO + moderately heavy fullscreen shader timing test.

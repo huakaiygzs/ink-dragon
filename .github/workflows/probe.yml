@@ -16,9 +16,9 @@ jobs:
       - name: Install render dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq build-essential libegl1-mesa-dev libgl1-mesa-dev libglew-dev libgl1-mesa-dri ffmpeg
+          sudo apt-get install -y -qq build-essential libegl1-mesa-dev libgl1-mesa-dev libepoxy-dev libgl1-mesa-dri ffmpeg
       - name: Build probe
-        run: g++ -O2 -std=c++17 src/test_gl.cpp -o probe -lGLEW -lEGL -lGL
+        run: g++ -O2 -std=c++17 src/test_gl.cpp -o probe -lepoxy -lEGL
       - name: Run probe (llvmpipe)
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
