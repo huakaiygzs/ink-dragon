@@ -70,7 +70,7 @@ struct Target { GLuint fbo = 0, tex = 0; int w = 0, h = 0; };
 // programs
 GLuint pBg = 0, pPine = 0, pBright = 0, pBlur = 0, pFinal = 0, pFx = 0;
 GLuint pBrush = 0, pCover = 0, pGlyph = 0, pSeal = 0, pInkComp = 0;
-GLuint pParticles = 0, pBody = 0, pHeadFull = 0, pHeadQuad = 0, pHeadComp = 0;
+GLuint pParticles = 0, pBody = 0, pHeadFull = 0, pHeadQuad = 0, pHeadComp = 0, pLimb = 0;
 
 // VAOs / VBOs
 GLuint fullVAO = 0;
@@ -82,6 +82,7 @@ GLuint glyphVAO[2] = {0, 0}, glyphVBO[2] = {0, 0};
 GLuint bodyVAO = 0, bodyVBO = 0;
 GLuint headQuadVAO = 0, headQuadVBO = 0;
 GLuint headCompVAO = 0, headCompVBO = 0;
+GLuint limbVAO = 0, limbVBO = 0;
 int HR = 0;
 
 // targets
@@ -913,6 +914,97 @@ void compositeHeadFront(V2 center, float scale, float rotA, float alpha) {
 // ----------------------------------------------------------------------------
 // dragon choreography per act
 // ----------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
+// limbs, talons and tail streamers (capsule batches shaded like scaled ink)
+// ----------------------------------------------------------------------------
+struct LimbBatch {
+    vector<float> v;
+    void capsule(V2 A, V2 B, float R, float style, float u0, float u1) {
+        V2 d = B - A;
+        float L = len(d);
+        if (L < 0.01f) L = 0.01f;
+        V2 dir = d / L, n(-dir.y, dir.x);
+        V2 mid = (A + B) * 0.5f;
+        float hl = L * 0.5f, ex = hl + R, hR = hl / R;
+        V2 c0 = mid - dir * ex - n * R, c1 = mid + dir * ex - n * R;
+        V2 c2 = mid + dir * ex + n * R, c3 = mid - dir * ex + n * R;
+        auto push = [&](V2 p, float lx, float ly, float uu) {
+            v.push_back(p.x); v.push_back(p.y); v.push_back(lx); v.push_back(ly); v.push_back(hR); v.push_back(style); v.push_back(uu);
+        };
+        push(c0, -ex / R, -1.0f, u0); push(c1, ex / R, -1.0f, u1); push(c2, ex / R, 1.0f, u1);
+        push(c0, -ex / R, -1.0f, u0); push(c2, ex / R, 1.0f, u1); push(c3, -ex / R, 1.0f, u0);
+    }
+};
+
+void buildLimb(LimbBatch& b, V2 root, V2 tan, V2 ventral, float W, float phase, float t, float curlOff) {
+    float w1 = sinf(t * 3.0f + phase), w2 = sinf(t * 3.45f + phase + 1.1f), w3 = sinf(t * 2.7f + phase + 2.3f);
+    V2 upDir = norm(ventral * 0.95f - tan * (0.30f + 0.14f * w1));
+    V2 elbow = root + upDir * (2.9f * W);
+    V2 foreDir = norm(rot2(upDir, 0.98f + 0.22f * w2 + curlOff));
+    V2 wrist = elbow + foreDir * (2.5f * W);
+    V2 palm = wrist + foreDir * (0.45f * W);
+    b.capsule(root, elbow, 0.55f * W, 0.0f, 0.0f, 0.42f);
+    b.capsule(elbow, wrist, 0.36f * W, 0.0f, 0.42f, 0.80f);
+    b.capsule(wrist, palm, 0.27f * W, 0.0f, 0.80f, 1.0f);
+    b.capsule(elbow, elbow + upDir * (0.08f * W), 0.41f * W, 0.0f, 0.40f, 0.44f);
+    const float baseAngles[5] = {-0.62f, -0.31f, 0.0f, 0.30f, 0.60f};
+    const float lens[5] = {0.92f, 1.10f, 1.18f, 1.06f, 0.86f};
+    for (int k = 0; k < 5; k++) {
+        float ang = baseAngles[k] + 0.10f * sinf(t * 4.2f + phase + k) * w3;
+        float curl = 0.62f + 0.25f * w2 + 0.06f * k;
+        V2 cdir = rot2(foreDir, ang);
+        V2 cb = palm + cdir * (0.08f * W);
+        V2 cm = cb + rot2(cdir, curl * 0.45f) * (0.52f * W * lens[k]);
+        V2 ct = cm + rot2(cdir, curl) * (0.58f * W * lens[k]);
+        b.capsule(cb, cm, 0.105f * W, 1.0f, 0.0f, 0.5f);
+        b.capsule(cm, ct, 0.068f * W, 1.0f, 0.5f, 1.0f);
+    }
+}
+
+void buildTailStreamers(LimbBatch& b, V2 tail, V2 tan, V2 nrm, float Wref, float t, float phase, float lenScale) {
+    for (int k = 0; k < 4; k++) {
+        float fk = float(k);
+        float sw = sinf(t * 2.7f + fk * 1.4f + phase);
+        float sw2 = sinf(t * 3.5f + fk * 0.9f + phase + 1.0f);
+        float side = (fk - 1.5f) * 0.38f;
+        V2 dir = norm(-tan + nrm * side);
+        V2 a = tail - tan * (0.25f * Wref) + nrm * (0.15f * Wref * side);
+        V2 b1 = a + dir * (4.0f * Wref * lenScale) + nrm * (0.85f * Wref * sw);
+        V2 c1 = b1 + norm(dir + nrm * (0.42f * sw2)) * (3.6f * Wref * lenScale) + nrm * (0.55f * Wref * sw);
+        V2 d1 = c1 + norm(dir + nrm * (0.65f * sw)) * (3.2f * Wref * lenScale) + nrm * (0.80f * Wref * sw2);
+        b.capsule(a, b1, 0.46f * Wref, 2.0f, 0.0f, 0.35f);
+        b.capsule(b1, c1, 0.33f * Wref, 2.0f, 0.35f, 0.70f);
+        b.capsule(c1, d1, 0.20f * Wref, 2.0f, 0.70f, 1.0f);
+    }
+}
+
+void drawLimbBatch(const vector<float>& verts, float t, float gild, float alpha) {
+    if (verts.empty() || alpha <= 0.003f) return;
+    bindScene();
+    glEnable(GL_BLEND); glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glUseProgram(pLimb);
+    set1f(pLimb, "uT", t);
+    set1f(pLimb, "uGild", gild);
+    set1f(pLimb, "uAlpha", alpha);
+    glBindVertexArray(limbVAO);
+    glBindBuffer(GL_ARRAY_BUFFER, limbVBO);
+    glBufferData(GL_ARRAY_BUFFER, verts.size() * sizeof(float), verts.data(), GL_STREAM_DRAW);
+    glDrawArrays(GL_TRIANGLES, 0, (GLsizei)(verts.size() / 7));
+}
+
+V2 spineFrame(const vector<V2>& P, const vector<float>& W, float u, V2& tanOut, V2& nOut, float& wOut, float normalSign) {
+    int NS = (int)P.size() - 1;
+    float fi = clampf(u, 0.0f, 1.0f) * (float)NS;
+    int i0 = (int)floorf(fi), i1 = min(NS, i0 + 1);
+    float f = fi - (float)i0;
+    V2 p = P[i0] * (1.0f - f) + P[i1] * f;
+    wOut = lerp(W[i0], W[i1], f);
+    int a = max(0, i0 - 1), b = min(NS, i1 + 1);
+    tanOut = norm(P[b] - P[a]);
+    nOut = V2(-tanOut.y, tanOut.x) * normalSign;
+    return p;
+}
+
 void act3Dragon(float t) {
     float alpha = smoothstep(5.04f, 5.26f, t);
     if (alpha <= 0.002f) return;
@@ -948,7 +1040,27 @@ void act3Dragon(float t) {
     bp.alpha = alpha;
     bp.seed = 2.1f;
     bp.gloss = 0.55f + 0.40f * smoothstep(5.8f, 6.7f, t);
+
+    // builds limbs + flowing tail streamers in two batches: behind and in front of the body
+    LimbBatch backL, frontL;
+    {
+        V2 tt, tn; float tw;
+        spineFrame(P, W, 0.02f, tt, tn, tw, 1.0f);
+        buildTailStreamers(backL, P[0] - tt * (0.25f * W[0]), tt, tn, W[NS] * 0.62f, t, 0.3f, 0.85f);
+        const float attachU[2] = {0.34f, 0.68f};
+        for (int k = 0; k < 2; k++) {
+            V2 tan, n; float ww;
+            V2 base = spineFrame(P, W, attachU[k], tan, n, ww, 1.0f);
+            V2 ventral = n * -1.0f;
+            buildLimb(backL, base - n * (ww * 0.28f) - tan * (0.18f * ww), tan, ventral, 61.0f, 0.8f + k * 2.1f, t, 0.06f);
+            buildLimb(frontL, base - n * (ww * 0.02f) + tan * (0.10f * ww), tan, ventral, 68.0f, 0.2f + k * 2.1f + 0.8f, t, -0.05f);
+        }
+    }
+    float limbGild = max(smoothstep(bp.gildFront + 0.05f, bp.gildFront - 0.05f, 0.34f),
+                         smoothstep(bp.gildFront + 0.05f, bp.gildFront - 0.05f, 0.68f));
+    drawLimbBatch(backL.v, t, limbGild, alpha * 0.93f);
     drawBodyRibbon(P, Z, W, 1.0f, bp, t);
+    drawLimbBatch(frontL.v, t, limbGild, alpha);
 
     float S = 228.0f;
     float rotA = atan2f(headTan.y, headTan.x);
@@ -1067,7 +1179,28 @@ void act6Dragon(float t, bool drawBody, bool drawHead) {
         bp.reveal = 1.1f; bp.gildFront = -0.25f; bp.dissolve = dissolve;
         bp.scaleRows = 25.0f; bp.scaleCols = 5.6f; bp.ridge = 1.0f; bp.halo = 1.05f;
         bp.alpha = app * 0.98f; bp.seed = 6.6f; bp.gloss = 0.42f + 0.20f * sinf(t * 3.0f);
+
+        LimbBatch streamL, backL, frontL;
+        {
+            V2 tt, tn; float tw;
+            spineFrame(P, W, 0.02f, tt, tn, tw, 1.0f);
+            buildTailStreamers(streamL, P[0] - tt * (0.25f * W[0]), tt, tn, W[NS] * 0.58f, t, 0.9f, 0.72f);
+            const float attachU[2] = {0.34f, 0.68f};
+            for (int k = 0; k < 2; k++) {
+                V2 tan, n; float ww;
+                V2 base = spineFrame(P, W, attachU[k], tan, n, ww, 1.0f);
+                V2 ventral = n * -1.0f;
+                float lw = 40.0f * scG;
+                buildLimb(backL, base - n * (ww * 0.30f) - tan * (0.18f * ww), tan, ventral, lw * 0.90f, 1.4f + k * 2.2f, t, 0.06f);
+                buildLimb(frontL, base - n * (ww * 0.04f) + tan * (0.10f * ww), tan, ventral, lw, 0.5f + k * 2.2f + 0.8f, t, -0.05f);
+            }
+        }
+        float limbFade = 1.0f - smoothstep(14.82f, 15.24f, t);
+        float gradFade = 1.0f - smoothstep(15.02f, 15.55f, t);
+        drawLimbBatch(streamL.v, t, 0.55f, app * 0.96f * gradFade);
+        drawLimbBatch(backL.v, t, 1.0f, app * 0.93f * limbFade);
         drawBodyRibbon(P, Z, W, 1.0f, bp, t);
+        drawLimbBatch(frontL.v, t, 1.0f, app * limbFade);
     }
     if (drawHead) {
         float hDiss = smoothstep(0.0f, 0.16f, dissolve);
@@ -1275,6 +1408,7 @@ void initResources() {
     pHeadFull = makeProgram("shaders/headfull.vert", "shaders/head.frag");
     pHeadQuad = makeProgram("shaders/headquad.vert", "shaders/head.frag");
     pHeadComp = makeProgram("shaders/pagequad.vert", "shaders/headcomp.frag", false);
+    pLimb = makeProgram("shaders/limb.vert", "shaders/limb.frag");
 
     // brush VAO: pos(2), u(1), t(1)
     glGenVertexArrays(1, &brushVAO);
@@ -1353,6 +1487,15 @@ void initResources() {
     glBindBuffer(GL_ARRAY_BUFFER, headCompVBO);
     glEnableVertexAttribArray(0); glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)0);
     glEnableVertexAttribArray(1); glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)(2 * sizeof(float)));
+
+    // limb capsule VAO: pos(2), local(3), style/u(2)
+    glGenVertexArrays(1, &limbVAO);
+    glBindVertexArray(limbVAO);
+    glGenBuffers(1, &limbVBO);
+    glBindBuffer(GL_ARRAY_BUFFER, limbVBO);
+    glEnableVertexAttribArray(0); glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 7 * sizeof(float), (void*)0);
+    glEnableVertexAttribArray(1); glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 7 * sizeof(float), (void*)(2 * sizeof(float)));
+    glEnableVertexAttribArray(2); glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 7 * sizeof(float), (void*)(5 * sizeof(float)));
 
     glEnable(GL_PROGRAM_POINT_SIZE);
     initStrokes();

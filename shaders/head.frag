@@ -42,10 +42,10 @@ float chain5(vec2 p, vec2 a, vec2 b, vec2 c, vec2 d, vec2 e, float r0, float r1)
 
 void drawGoldChain(inout vec3 C, inout float A, vec2 q, vec2 a, vec2 b, vec2 c, vec2 d,
                    float r0, float r1, float gild, float aa, float seed, float glow) {
-    float d = chain4(q, a, b, c, d, r0, r1);
-    if (d > aa * 8.0 + 0.025) return;
-    float fill = smoothstep(aa * 1.6, -aa * 1.6, d);
-    float core = smoothstep(0.0, -r0 * 0.72, d);
+    float dist = chain4(q, a, b, c, d, r0, r1);
+    if (dist > aa * 8.0 + 0.025) return;
+    float fill = smoothstep(aa * 1.6, -aa * 1.6, dist);
+    float core = smoothstep(0.0, -r0 * 0.72, dist);
     float n = vnoise(q * 21.0 + seed);
     float n2 = fbm2(q * 3.2 + seed);
     float lum = 0.42 + 0.44 * core + 0.16 * (n - 0.5) + 0.08 * (n2 - 0.5);
@@ -61,12 +61,12 @@ void drawGoldChain(inout vec3 C, inout float A, vec2 q, vec2 a, vec2 b, vec2 c, 
 
 void drawLock(inout vec3 C, inout float A, vec2 q, vec2 a, vec2 b, vec2 c, vec2 d,
               float r0, float r1, vec3 inkCol, vec3 gCol, float goldAmt, float aa, float seed) {
-    float d = chain4(q, a, b, c, d, r0, r1);
-    if (d > aa * 6.0 + 0.02) return;
-    float fill = smoothstep(aa * 1.5, -aa * 1.5, d);
+    float dist = chain4(q, a, b, c, d, r0, r1);
+    if (dist > aa * 6.0 + 0.02) return;
+    float fill = smoothstep(aa * 1.5, -aa * 1.5, dist);
     float n1 = fbm2(vec2(seed + q.x * 3.6, q.y * 4.4 + seed * 1.3));
     float n2 = vnoise(vec2((q.x + q.y) * 21.0 + seed, (q.x - q.y) * 9.0 + 3.0));
-    float core = smoothstep(0.0, -r0 * 0.62, d);
+    float core = smoothstep(0.0, -r0 * 0.62, dist);
     vec3 col = mix(inkCol * 1.55, inkCol * 0.62, core);
     col += vec3(0.075, 0.058, 0.038) * core * core;
     col = mix(col, gCol, clamp(goldAmt, 0.0, 1.0) * smoothstep(0.52, 0.96, core * 0.72 + 0.28 * n1));
