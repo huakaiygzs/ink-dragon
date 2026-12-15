@@ -28,6 +28,7 @@ struct V2 {
     V2() : x(0), y(0) {}
     V2(float x_, float y_) : x(x_), y(y_) {}
     V2 operator+(V2 o) const { return V2(x + o.x, y + o.y); }
+    V2 operator-() const { return V2(-x, -y); }
     V2 operator-(V2 o) const { return V2(x - o.x, y - o.y); }
     V2 operator*(float s) const { return V2(x * s, y * s); }
     V2 operator/(float s) const { return V2(x / s, y / s); }

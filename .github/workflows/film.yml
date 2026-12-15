@@ -62,19 +62,25 @@ jobs:
             ./build/ink_dragon --video --scale "$SCALE" --fps "$FPS" --start 0 --end 20 --crf "$CRF" --preset "$PRESET" --audio out/audio.wav --out out/preview.mp4
             ls -lh out/preview.mp4
           fi
-      - name: Publish render artifacts to repo
+      - name: Publish render artifacts to renders branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          mkdir -p renders/stills
-          rm -rf renders/stills/* renders/sheet_*.jpg renders/preview.mp4 renders/ink-dragon-4k60.mp4
-          cp out/sheet_*.jpg renders/ 2>/dev/null || true
-          cp out/stills/*.jpg renders/stills/ 2>/dev/null || true
-          [ -f out/preview.mp4 ] && cp out/preview.mp4 renders/ || true
-          [ -f out/ink-dragon-4k60.mp4 ] && cp out/ink-dragon-4k60.mp4 renders/ || true
+          rm -rf /tmp/pub && mkdir -p /tmp/pub/stills
+          cp out/sheet_*.jpg /tmp/pub/ 2>/dev/null || true
+          cp out/stills/*.jpg /tmp/pub/stills/ 2>/dev/null || true
+          [ -f out/preview.mp4 ] && cp out/preview.mp4 /tmp/pub/ || true
+          [ -f out/ink-dragon-4k60.mp4 ] && cp out/ink-dragon-4k60.mp4 /tmp/pub/ || true
+          cd /tmp/pub
+          git init -q
           git config user.name "ink-dragon-bot"
           git config user.email "ink-dragon-bot@users.noreply.github.com"
-          git add renders
-          git commit -m "Render artifacts: $(date -u +%Y%m%d-%H%M%S)" || echo "nothing to commit"
-          git push
+          git checkout -q -b renders
+          git add .
+          git commit -q -m "Render artifacts: $(date -u +%Y%m%d-%H%M%S)" || true
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push -q -f origin renders
+          echo "published to branch renders"
       - name: Upload artifact
         if: always()
         uses: actions/upload-artifact@v4
