@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw, ImageFont
 shots_dir = sys.argv[1] if len(sys.argv) > 1 else 'out/shots'
 out_dir = sys.argv[2] if len(sys.argv) > 2 else 'out'
 os.makedirs(os.path.join(out_dir, 'stills'), exist_ok=True)
-files = sorted(glob.glob(os.path.join(shots_dir, '*.ppm')))
+files = sorted(glob.glob(os.path.join(shots_dir, '*.ppm')) + glob.glob(os.path.join(shots_dir, '*.jpg')))
 if not files:
     print('no shots found'); sys.exit(1)
 

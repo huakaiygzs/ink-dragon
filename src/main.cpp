@@ -799,12 +799,12 @@ void drawBodyRibbon(const vector<V2>& P, const vector<float>& Z, const vector<fl
         V2 tan = norm(P[b] - P[a]);
         N[i] = V2(-tan.y, tan.x) * normalSign;
         // limit local width by local radius of curvature so the ribbon never folds over itself
-        int ca = max(0, i - 3), cb = min(NS, i + 3);
+        int ca = max(0, i - 1), cb = min(NS, i + 1);
         V2 v1 = norm(P[i] - P[ca]), v2 = norm(P[cb] - P[i]);
         float ang = acosf(clampf(dot(v1, v2), -1.0f, 1.0f));
         if (ang > 1e-3f) {
             float Rc = (len(P[i] - P[ca]) + len(P[cb] - P[i])) / (2.0f * ang);
-            Wc[i] = min(W[i], 0.60f * Rc);
+            Wc[i] = min(W[i], 0.62f * Rc);
         }
     }
     int chunk = 9;
@@ -1139,16 +1139,16 @@ void act5Dragon(float t) {
     float ph = t - 12.0f;
     for (int i = 0; i <= NS; i++) {
         float u = (float)i / (float)NS;
-        float taper = smoothstep(0.0f, 0.14f, u) * (1.0f - smoothstep(0.86f, 1.0f, u));
-        float x = 1920.0f + 760.0f * sinf(u * 7.6f + 0.5f + ph * 1.05f) + 80.0f * sinf(u * 13.8f - ph * 1.70f + 0.6f);
-        float y = 1080.0f + 720.0f * sinf(u * 6.1f + 1.2f + ph * 0.88f) - 70.0f * sinf(u * 11.0f + ph * 1.35f);
+        float taper = smoothstep(0.0f, 0.12f, u) * (1.0f - smoothstep(0.88f, 1.0f, u));
+        float x = 1920.0f + 780.0f * sinf(u * 5.8f + 0.5f + ph * 0.95f) + 60.0f * sinf(u * 10.6f - ph * 1.40f + 0.8f);
+        float y = 1080.0f + 680.0f * sinf(u * 3.7f + 1.1f + ph * 0.82f) - 40.0f * sinf(u * 7.4f + ph * 1.20f);
         P[i] = V2(x, y);
         Z[i] = 1.5f * sinf(u * TAU_F * 1.08f + ph * 0.35f);
-        W[i] = 156.0f * (0.86f + 0.16f * sinf(u * 9.0f - ph * 1.9f + 1.0f)) * (0.92f + 0.08f * sinf(u * 23.0f + 0.7f)) * (0.035f + 0.965f * taper);
+        W[i] = 132.0f * (0.88f + 0.14f * sinf(u * 8.0f - ph * 1.8f + 1.0f)) * (0.94f + 0.06f * sinf(u * 23.0f + 0.7f)) * (0.04f + 0.96f * taper);
     }
     BodyParams bp;
     bp.reveal = 1.1f; bp.gildFront = -0.25f; bp.dissolve = 0.0f;
-    bp.scaleRows = 96.0f; bp.scaleCols = 10.2f; bp.spireRows = 30.0f; bp.ridge = 1.0f; bp.halo = 0.62f;
+    bp.scaleRows = 108.0f; bp.scaleCols = 7.6f; bp.spireRows = 34.0f; bp.ridge = 1.0f; bp.halo = 0.58f;
     bp.alpha = alpha; bp.seed = 5.6f;
     bp.gloss = 1.05f + 0.35f * sinf(ph * 3.0f);
     drawBodyRibbon(P, Z, W, 1.0f, bp, t);
@@ -1318,7 +1318,7 @@ void renderFrame(float t) {
     setBlendNone();
     glUseProgram(pBright);
     glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, tScene.tex); set1i(pBright, "uScene", 0);
-    set1f(pBright, "uThreshold", 0.90f);
+    set1f(pBright, "uThreshold", 0.94f);
     glBindVertexArray(fullVAO);
     glDrawArrays(GL_TRIANGLES, 0, 3);
     // blur H
@@ -1351,7 +1351,7 @@ void renderFrame(float t) {
     glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, tBrightA.tex); set1i(pFinal, "uBloom", 1);
     set2f(pFinal, "uRes", (float)W, (float)H);
     set1f(pFinal, "uT", t);
-    set1f(pFinal, "uBloomAmt", 0.55f);
+    set1f(pFinal, "uBloomAmt", 0.34f);
     glBindVertexArray(fullVAO);
     glDrawArrays(GL_TRIANGLES, 0, 3);
 }
@@ -1591,7 +1591,19 @@ int main(int argc, char** argv) {
         << " -r " << cfg.fps << " -i - ";
     if (!cfg.audio.empty()) cmd << "-ss " << cfg.start << " -t " << (cfg.end - cfg.start) << " -i \"" << cfg.audio << "\" ";
     cmd << "-vf vflip -c:v libx264 -preset " << cfg.preset << " -crf " << cfg.crf;
-    if (!cfg.maxrate.empty()) cmd << " -maxrate " << cfg.maxrate << " -bufsize " << cfg.maxrate;
+    if (!cfg.maxrate.empty()) {
+        string bs = cfg.maxrate;
+        if (bs.size() > 1) {
+            char u = bs.back();
+            if (u == 'M' || u == 'm' || u == 'K' || u == 'k') {
+                double v = atof(bs.substr(0, bs.size() - 1).c_str()) * 2.0;
+                char buf[32];
+                snprintf(buf, sizeof(buf), "%g%c", v, u);
+                bs = buf;
+            }
+        }
+        cmd << " -maxrate " << cfg.maxrate << " -bufsize " << bs;
+    }
     cmd << " -pix_fmt yuv420p -profile:v high -level 5.2 -g " << (cfg.fps * 2) << " -bf 2 ";
     if (!cfg.audio.empty()) cmd << "-c:a aac -b:a 320k -ar 48000 -shortest ";
     cmd << "-movflags +faststart \"" << cfg.out << "\" 2>&1";

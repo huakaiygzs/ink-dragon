@@ -343,8 +343,8 @@ vec4 shockwavesFx(vec2 p, float t, float layer) {
         float fb = (t - 14.0) / 0.075;
         float fl = exp(-fa * fa) + 0.75 * exp(-fb * fb);
         C += vec3(1.0, 0.93, 0.80) * fl * 0.46;
-        float fc = (t - 5.08) / 0.18;
-        C += vec3(1.0, 0.84, 0.58) * exp(-fc * fc) * 0.40;
+        float fc = (t - 5.08) / 0.11;
+        C += vec3(1.0, 0.84, 0.58) * exp(-fc * fc) * 0.17;
     }
     return vec4(C, clamp(A, 0.0, 1.0));
 }
@@ -371,8 +371,8 @@ vec4 foregroundFx(vec2 p, float t) {
         vec2 w = vec2(fbm3(uv * 1.8 + vec2(t * 0.06, 0.0)), fbm3(uv * 1.8 + vec2(5.0, t * 0.08)));
         float n2 = fbm4(uv * 3.0 + w * 1.5 + vec2(-t * 0.14, t * 0.08));
         float ringMask = smoothstep(0.86, 1.20, rr) * (0.35 + 0.65 * smoothstep(0.34, 0.72, n * 0.65 + n2 * 0.45));
-        float low = exp(-pow((p.y / 2160.0 - 0.0) / 0.085, 2.0));
-        float cl = clamp((ringMask * 0.48 + low * 0.72) * smoothstep(0.34, 0.70, n * 0.60 + n2 * 0.50) * k, 0.0, 0.72);
+        float low = exp(-pow((p.y / 2160.0 - 0.0) / 0.082, 2.0)) * smoothstep(0.38, 0.92, abs(rel.x));
+        float cl = clamp((ringMask * 0.46 + low * 0.78) * smoothstep(0.34, 0.70, n * 0.60 + n2 * 0.50) * k, 0.0, 0.74);
         over(C, A, vec3(0.965, 0.948, 0.905), cl);
         float sp = smoothstep(11.68, 11.90, t) * (1.0 - smoothstep(11.99, 12.06, t));
         if (sp > 0.001) {

@@ -282,9 +282,9 @@ vec4 headFront(vec2 q) {
         float goldZone = smoothstep(0.20, 0.62, abs(q.x) * 0.95 + q.y * 0.36 - 0.02 + 0.11 * (fbm3(q * 5.0 + 3.0) - 0.5) * 2.0);
         float sxm = q.x / 0.13;
         float stripe = exp(-sxm * sxm) * smoothstep(0.42, 0.02, q.y);
-        float gAmt = gild * goldZone * (1.0 - 0.72 * stripe) * 0.74;
+        float gAmt = gild * goldZone * (1.0 - 0.72 * stripe) * 0.62;
         float eo;
-        vec3 acol = armorColor(q, gAmt, 1.42, 2.3, eo);
+        vec3 acol = armorColor(q, gAmt, 1.62, 2.3, eo);
         acol *= 0.76 + 0.32 * smoothstep(-0.44, 0.24, q.y);
         put(C, A, fillH, acol);
         // snout wrinkles

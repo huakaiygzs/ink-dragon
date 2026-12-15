@@ -62,15 +62,42 @@ jobs:
             ./build/ink_dragon --video --scale "$SCALE" --fps "$FPS" --start 0 --end 20 --crf "$CRF" --preset "$PRESET" --audio out/audio.wav --out out/preview.mp4
             ls -lh out/preview.mp4
           fi
+          if [ -f out/preview.mp4 ]; then
+            mkdir -p out/trans
+            for TT in 1.40 1.44 1.50 2.42 2.55 4.98 5.06 5.30 7.85 8.02 8.80 9.10 10.50 10.58 11.90 12.00 12.06 13.90 14.04 15.15 15.25 16.90 17.02 18.95 19.04 19.90; do
+              ffmpeg -y -loglevel error -ss "$TT" -i out/preview.mp4 -frames:v 1 -q:v 2 "out/trans/t_${TT}.jpg" || true
+            done
+            python3 scripts/sheet.py out/trans out/trans_out
+          fi
+      - name: Attach final film to GitHub Release
+        if: ${{ hashFiles('out/ink-dragon-4k60.mp4') != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp out/stills/23_19.350.jpg out/poster.jpg 2>/dev/null || true
+          gh release view v1.0 >/dev/null 2>&1 || gh release create v1.0 --title "墨龙 Ink Dragon — 4K 60FPS 成片" --notes "20 秒原生 3840×2160 60FPS 程序化水墨中国龙动画，附原创配乐与音效。"
+          gh release upload v1.0 out/ink-dragon-4k60.mp4 out/poster.jpg out/sheet_*.jpg --clobber || true
       - name: Publish render artifacts to renders branch
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          rm -rf /tmp/pub && mkdir -p /tmp/pub/stills
+          TAG=$(python3 -c "import json;print(json.load(open('render.json')).get('tag','latest'))")
+          rm -rf /tmp/pub && mkdir -p /tmp/pub/stills /tmp/pub/trans_stills /tmp/pub/$TAG/stills /tmp/pub/$TAG/trans_stills
           cp out/sheet_*.jpg /tmp/pub/ 2>/dev/null || true
           cp out/stills/*.jpg /tmp/pub/stills/ 2>/dev/null || true
+          for f in out/trans_out/sheet_*.jpg; do [ -f "$f" ] && cp "$f" "/tmp/pub/trans_$(basename "$f")"; done
+          cp out/trans_out/stills/*.jpg /tmp/pub/trans_stills/ 2>/dev/null || true
           [ -f out/preview.mp4 ] && cp out/preview.mp4 /tmp/pub/ || true
-          [ -f out/ink-dragon-4k60.mp4 ] && cp out/ink-dragon-4k60.mp4 /tmp/pub/ || true
+          if [ -f out/ink-dragon-4k60.mp4 ]; then
+            SZ=$(stat -c%s out/ink-dragon-4k60.mp4)
+            if [ "$SZ" -lt 95000000 ]; then cp out/ink-dragon-4k60.mp4 /tmp/pub/ || true; fi
+          fi
+          cp -r /tmp/pub/* /tmp/pub/$TAG/ 2>/dev/null || true
+          cp out/sheet_*.jpg /tmp/pub/$TAG/ 2>/dev/null || true
+          cp out/stills/*.jpg /tmp/pub/$TAG/stills/ 2>/dev/null || true
+          for f in out/trans_out/sheet_*.jpg; do [ -f "$f" ] && cp "$f" "/tmp/pub/$TAG/trans_$(basename "$f")"; done
+          cp out/trans_out/stills/*.jpg /tmp/pub/$TAG/trans_stills/ 2>/dev/null || true
+          echo "tag=$TAG"
           cd /tmp/pub
           git init -q
           git config user.name "ink-dragon-bot"
@@ -89,7 +116,9 @@ jobs:
           path: |
             out/sheet_*.jpg
             out/stills
+            out/trans_out
             out/preview.mp4
             out/ink-dragon-4k60.mp4
+            out/poster.jpg
           if-no-files-found: ignore
           retention-days: 14

@@ -25,7 +25,7 @@ void main() {
     c += vec3(0.028, 0.024, 0.018) * grain * (0.35 + 0.65 * paperMask);
     c -= vec3(0.040, 0.035, 0.026) * fibre * paperMask;
     // soft warm halation in bright areas
-    c += vec3(0.018, 0.013, 0.004) * smoothstep(0.78, 1.0, lum) * paperMask;
+    c += vec3(0.011, 0.008, 0.002) * smoothstep(0.84, 1.0, lum) * paperMask;
     // gentle filmic grade
     c = pow(clamp(c, 0.0, 1.0), vec3(0.985, 0.99, 1.005));
     // vignette
