@@ -39,7 +39,7 @@ void main() {
         float spec = pow(clamp(dot(ln, normalize(vec2(-0.3, 0.95))), 0.0, 1.0), 8.0);
         float cr = hash21(cell + 4.7);
         float glint = pow(0.5 + 0.5 * sin(u * 46.0 - uT * 5.0 + cr * 21.0), 10.0);
-        vec3 gcol = goldL(diff * (1.0 - 0.32 * edge), spec * (1.0 - 0.8 * edge) + glint * 0.35, 1.0);
+        vec3 gcol = goldL(diff * (1.0 - 0.32 * edge), spec * (1.0 - 0.8 * edge) + glint * 0.35);
         gcol *= 0.88 + 0.18 * cr;
         vec3 icol = ink * (0.72 + 0.52 * diff) * (1.0 - 0.48 * edge);
         icol += vec3(0.07, 0.056, 0.036) * spec * (1.0 - edge);
