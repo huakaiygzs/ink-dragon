@@ -184,30 +184,53 @@ vec4 headFront(vec2 q) {
     {
         vec2 m = abs(q) - vec2(0.0, 0.18);
         // symmetric cloud built from mirrored ellipses
-        float dm = sdEllipse(vec2(m.x - 0.52, q.y - 0.30), vec2(0.25, 0.24));
-        dm = smin(dm, sdEllipse(vec2(m.x - 0.64, q.y - 0.06), vec2(0.24, 0.23)), 0.10);
-        dm = smin(dm, sdEllipse(vec2(m.x - 0.60, q.y + 0.20), vec2(0.22, 0.22)), 0.10);
-        dm = smin(dm, sdEllipse(vec2(m.x - 0.46, q.y + 0.42), vec2(0.22, 0.18)), 0.10);
-        dm = smin(dm, sdEllipse(vec2(m.x - 0.40, q.y - 0.44), vec2(0.22, 0.18)), 0.10);
+        float dm = sdEllipse(vec2(m.x - 0.48, q.y - 0.28), vec2(0.24, 0.24));
+        dm = smin(dm, sdEllipse(vec2(m.x - 0.63, q.y - 0.05), vec2(0.23, 0.25)), 0.10);
+        dm = smin(dm, sdEllipse(vec2(m.x - 0.65, q.y + 0.23), vec2(0.21, 0.24)), 0.10);
+        dm = smin(dm, sdEllipse(vec2(m.x - 0.55, q.y + 0.48), vec2(0.21, 0.17)), 0.10);
+        dm = smin(dm, sdEllipse(vec2(m.x - 0.46, q.y - 0.43), vec2(0.21, 0.19)), 0.10);
         drawManeCloud(C, A, q, dm, inkCol, aa, 2.4, 0.93);
     }
 
-    // ---------------- flowing back mane (six slender locks each side) ----------------
-    const vec2 M0[6] = vec2[6](vec2(0.32, 0.46), vec2(0.44, 0.38), vec2(0.52, 0.26), vec2(0.54, 0.12), vec2(0.50, -0.02), vec2(0.38, -0.12));
-    const vec2 M1[6] = vec2[6](vec2(0.54, 0.64), vec2(0.70, 0.46), vec2(0.78, 0.28), vec2(0.78, 0.08), vec2(0.72, -0.10), vec2(0.58, -0.24));
-    const vec2 M2[6] = vec2[6](vec2(0.76, 0.65), vec2(0.90, 0.38), vec2(0.98, 0.14), vec2(0.95, -0.10), vec2(0.86, -0.32), vec2(0.68, -0.46));
-    const vec2 M3[6] = vec2[6](vec2(0.94, 0.54), vec2(1.07, 0.24), vec2(1.12, -0.05), vec2(1.05, -0.31), vec2(0.94, -0.54), vec2(0.75, -0.68));
-    for (int i = 5; i >= 0; i--) {
-        float fi = float(i);
-        float sw1 = sin(T * 2.75 + fi * 1.25 + 0.3);
-        float sw2 = sin(T * 3.65 + fi * 0.85 + 1.4);
-        for (int k = 0; k < 2; k++) {
-            float s = (k == 0) ? -1.0 : 1.0;
-            vec2 a = vec2(s * M0[i].x, M0[i].y);
-            vec2 b = vec2(s * (M1[i].x + 0.018 * sw2), M1[i].y + 0.022 * sw1);
-            vec2 c = vec2(s * (M2[i].x + 0.030 * sw2), M2[i].y + 0.040 * sw1);
-            vec2 d = vec2(s * (M3[i].x + 0.045 * sw1 + 0.020 * sw2), M3[i].y + 0.075 * sw1 + 0.025 * sin(T * 4.2 + fi * 2.0));
-            drawLock(C, A, q, a, b, c, d, 0.068 - 0.005 * fi, 0.009, inkCol, gGold, gild * (0.38 - 0.03 * fi), aa, 11.0 + fi * 2.1 + s * 1.7);
+    // ---------------- upper mane wisps streaming back behind the antlers ----------------
+    {
+        const vec2 T0[3] = vec2[3](vec2(0.26, 0.46), vec2(0.44, 0.44), vec2(0.36, 0.34));
+        const vec2 T1[3] = vec2[3](vec2(0.48, 0.66), vec2(0.68, 0.58), vec2(0.60, 0.42));
+        const vec2 T2[3] = vec2[3](vec2(0.70, 0.78), vec2(0.90, 0.62), vec2(0.82, 0.34));
+        const vec2 T3[3] = vec2[3](vec2(0.88, 0.76), vec2(1.05, 0.52), vec2(0.97, 0.16));
+        for (int i = 2; i >= 0; i--) {
+            float fi = float(i);
+            float sw1 = sin(T * 2.6 + fi * 1.2 + 0.5);
+            float sw2 = sin(T * 3.5 + fi * 0.9 + 1.3);
+            for (int k = 0; k < 2; k++) {
+                float s = (k == 0) ? -1.0 : 1.0;
+                vec2 a = vec2(s * T0[i].x, T0[i].y);
+                vec2 b = vec2(s * (T1[i].x + 0.015 * sw2), T1[i].y + 0.020 * sw1);
+                vec2 c = vec2(s * (T2[i].x + 0.028 * sw2), T2[i].y + 0.036 * sw1);
+                vec2 d = vec2(s * (T3[i].x + 0.040 * sw1 + 0.018 * sw2), T3[i].y + 0.060 * sw1 + 0.025 * sin(T * 4.0 + fi * 2.0));
+                drawLock(C, A, q, a, b, c, d, 0.078 - 0.012 * fi, 0.010, inkCol, gGold, gild * (0.34 - 0.05 * fi), aa, 8.0 + fi * 2.1 + s * 1.7);
+            }
+        }
+    }
+
+    // ---------------- waterfall mane cascading down both sides of the face ----------------
+    {
+        const vec2 C0[5] = vec2[5](vec2(0.40, 0.34), vec2(0.50, 0.24), vec2(0.56, 0.12), vec2(0.56, 0.00), vec2(0.48, -0.10));
+        const vec2 C1[5] = vec2[5](vec2(0.64, 0.28), vec2(0.76, 0.16), vec2(0.84, 0.00), vec2(0.82, -0.15), vec2(0.72, -0.28));
+        const vec2 C2[5] = vec2[5](vec2(0.78, 0.08), vec2(0.92, -0.10), vec2(0.98, -0.28), vec2(0.92, -0.46), vec2(0.80, -0.60));
+        const vec2 C3[5] = vec2[5](vec2(0.80, -0.24), vec2(0.90, -0.46), vec2(0.86, -0.66), vec2(0.76, -0.82), vec2(0.62, -0.92));
+        for (int i = 4; i >= 0; i--) {
+            float fi = float(i);
+            float sw1 = sin(T * 2.8 + fi * 1.15 + 0.3);
+            float sw2 = sin(T * 3.7 + fi * 0.80 + 1.4);
+            for (int k = 0; k < 2; k++) {
+                float s = (k == 0) ? -1.0 : 1.0;
+                vec2 a = vec2(s * C0[i].x, C0[i].y);
+                vec2 b = vec2(s * (C1[i].x + 0.020 * sw2), C1[i].y + 0.018 * sw1);
+                vec2 c = vec2(s * (C2[i].x + 0.030 * sw2), C2[i].y + 0.036 * sw1);
+                vec2 d = vec2(s * (C3[i].x + 0.045 * sw1 + 0.020 * sw2), C3[i].y + 0.052 * sw1 + 0.022 * sin(T * 4.2 + fi * 1.9));
+                drawLock(C, A, q, a, b, c, d, 0.076 - 0.006 * fi, 0.009, inkCol, gGold, gild * (0.34 - 0.03 * fi), aa, 18.0 + fi * 2.1 + s * 1.7);
+            }
         }
     }
 
@@ -215,11 +238,11 @@ vec4 headFront(vec2 q) {
     for (int k = 0; k < 2; k++) {
         float s = (k == 0) ? -1.0 : 1.0;
         vec2 h0 = vec2(s * 0.20, 0.44), h1 = vec2(s * 0.33, 0.68), h2 = vec2(s * 0.44, 0.88), h3 = vec2(s * 0.58, 1.04);
-        drawGoldChain(C, A, q, h0, h1, h2, h3, 0.086, 0.018, gild, aa, 1.3 + k * 2.0, 0.18);
-        drawGoldChain(C, A, q, h1, vec2(s * 0.51, 0.775), vec2(s * 0.64, 0.91), vec2(s * 0.62, 1.01), 0.046, 0.010, gild, aa, 4.1 + k, 0.12);
-        drawGoldChain(C, A, q, h2, vec2(s * 0.36, 0.985), vec2(s * 0.29, 1.055), vec2(s * 0.255, 1.09), 0.038, 0.009, gild, aa, 7.7 + k, 0.08);
+        drawGoldChain(C, A, q, h0, h1, h2, h3, 0.100, 0.020, gild, aa, 1.3 + k * 2.0, 0.16);
+        drawGoldChain(C, A, q, h1, vec2(s * 0.52, 0.775), vec2(s * 0.65, 0.91), vec2(s * 0.63, 1.02), 0.052, 0.012, gild, aa, 4.1 + k, 0.10);
+        drawGoldChain(C, A, q, h2, vec2(s * 0.36, 0.985), vec2(s * 0.29, 1.055), vec2(s * 0.255, 1.09), 0.042, 0.010, gild, aa, 7.7 + k, 0.07);
         // antler burr ridge at the root
-        drawGoldChain(C, A, q, vec2(s * 0.19, 0.43), vec2(s * 0.23, 0.46), vec2(s * 0.27, 0.50), vec2(s * 0.28, 0.54), 0.090, 0.070, gild, aa, 9.2 + k, 0.04);
+        drawGoldChain(C, A, q, vec2(s * 0.19, 0.43), vec2(s * 0.23, 0.46), vec2(s * 0.27, 0.50), vec2(s * 0.28, 0.54), 0.104, 0.080, gild, aa, 9.2 + k, 0.03);
     }
 
     // ---------------- ears ----------------
@@ -236,21 +259,21 @@ vec4 headFront(vec2 q) {
     }
 
     // ---------------- head mass ----------------
-    float dHead = sdEllipse(q - vec2(0.0, 0.235), vec2(0.42, 0.265));
-    dHead = smin(dHead, sdEllipse(q - vec2(0.0, 0.38), vec2(0.27, 0.15)), 0.10);
-    dHead = smin(dHead, sdEllipse(q - vec2(-0.355, 0.065), vec2(0.235, 0.215)), 0.09);
-    dHead = smin(dHead, sdEllipse(q - vec2(0.355, 0.065), vec2(0.235, 0.215)), 0.09);
-    dHead = smin(dHead, sdRoundBox(q - vec2(0.0, -0.055), vec2(0.235, 0.225), 0.11), 0.09);
-    dHead = smin(dHead, sdEllipse(q - vec2(0.0, -0.25), vec2(0.285, 0.195)), 0.08);
+    float dHead = sdEllipse(q - vec2(0.0, 0.24), vec2(0.455, 0.285));
+    dHead = smin(dHead, sdEllipse(q - vec2(0.0, 0.39), vec2(0.29, 0.16)), 0.10);
+    dHead = smin(dHead, sdEllipse(q - vec2(-0.385, 0.06), vec2(0.255, 0.235)), 0.09);
+    dHead = smin(dHead, sdEllipse(q - vec2(0.385, 0.06), vec2(0.255, 0.235)), 0.09);
+    dHead = smin(dHead, sdRoundBox(q - vec2(0.0, -0.065), vec2(0.25, 0.24), 0.12), 0.09);
+    dHead = smin(dHead, sdEllipse(q - vec2(0.0, -0.265), vec2(0.305, 0.205)), 0.08);
     // flared upper lips
-    dHead = smin(dHead, sdEllipse(rot(-0.34) * (q - vec2(-0.27, -0.235)), vec2(0.235, 0.115)), 0.07);
-    dHead = smin(dHead, sdEllipse(rot(0.34) * (q - vec2(0.27, -0.235)), vec2(0.235, 0.115)), 0.07);
+    dHead = smin(dHead, sdEllipse(rot(-0.36) * (q - vec2(-0.285, -0.245)), vec2(0.25, 0.12)), 0.07);
+    dHead = smin(dHead, sdEllipse(rot(0.36) * (q - vec2(0.285, -0.245)), vec2(0.25, 0.12)), 0.07);
     if (dHead < aa * 2.5) {
         float fillH = smoothstep(aa * 1.5, -aa * 1.5, dHead);
-        float goldZone = smoothstep(0.20, 0.60, abs(q.x) * 0.95 + q.y * 0.36 - 0.02 + 0.10 * (fbm3(q * 5.0 + 3.0) - 0.5) * 2.0);
-        float sxm = q.x / 0.125;
+        float goldZone = smoothstep(0.20, 0.62, abs(q.x) * 0.95 + q.y * 0.36 - 0.02 + 0.11 * (fbm3(q * 5.0 + 3.0) - 0.5) * 2.0);
+        float sxm = q.x / 0.13;
         float stripe = exp(-sxm * sxm) * smoothstep(0.42, 0.02, q.y);
-        float gAmt = gild * goldZone * (1.0 - 0.72 * stripe);
+        float gAmt = gild * goldZone * (1.0 - 0.72 * stripe) * 0.86;
         float eo;
         vec3 acol = armorColor(q, gAmt, 1.05, 2.3, eo);
         acol *= 0.76 + 0.32 * smoothstep(-0.44, 0.24, q.y);
@@ -284,9 +307,9 @@ vec4 headFront(vec2 q) {
     }
 
     // ---------------- roaring maw ----------------
-    float mawRx = 0.265 + 0.075 * jaw;
-    float mawRy = 0.048 + 0.265 * jaw;
-    vec2 mawC = vec2(0.0, -0.335 - 0.205 * jaw);
+    float mawRx = 0.295 + 0.090 * jaw;
+    float mawRy = 0.048 + 0.305 * jaw;
+    vec2 mawC = vec2(0.0, -0.345 - 0.245 * jaw);
     float dMaw = sdEllipse(q - mawC, vec2(mawRx, mawRy));
     if (jaw > 0.02 && dMaw < aa * 2.0) {
         float fillM = smoothstep(aa * 1.5, -aa * 1.5, dMaw);
@@ -300,10 +323,10 @@ vec4 headFront(vec2 q) {
         // throat / tongue
         float tw = sin(T * 5.8) * 0.035;
         vec2 t0 = vec2(0.0, mawC.y + 0.03);
-        vec2 t1 = vec2(-0.04 + tw, mawC.y - 0.07);
-        vec2 t2 = vec2(0.035 + tw, mawC.y - 0.145);
-        vec2 t3 = vec2(-0.015 + tw * 1.4, mawC.y - 0.205);
-        float dT = chain4(q, t0, t1, t2, t3, 0.070, 0.040);
+        vec2 t1 = vec2(-0.045 + tw, mawC.y - 0.08);
+        vec2 t2 = vec2(0.040 + tw, mawC.y - 0.17);
+        vec2 t3 = vec2(-0.015 + tw * 1.4, mawC.y - 0.245);
+        float dT = chain4(q, t0, t1, t2, t3, 0.078, 0.046);
         float fillT = smoothstep(aa * 1.4, -aa * 1.4, dT) * smoothstep(aa * 2.0, -aa * 2.0, dMaw + 0.016) * smoothstep(0.12, 0.35, jaw);
         vec3 tc = mix(vec3(0.32, 0.045, 0.032), vec3(0.86, 0.22, 0.13), smoothstep(0.0, -0.050, dT));
         put(C, A, fillT, tc);
@@ -312,25 +335,25 @@ vec4 headFront(vec2 q) {
     // ---------------- upper fangs and teeth ----------------
     for (int k = 0; k < 2; k++) {
         float s = (k == 0) ? -1.0 : 1.0;
-        vec2 f0 = vec2(s * 0.190, -0.285);
-        vec2 f1 = vec2(s * (0.204 + 0.020 * jaw), -0.285 - (0.200 + 0.130 * jaw));
-        drawTooth(C, A, q, f0, f1, 0.052, 0.005, 1.0, aa, s * 0.012);
-        drawTooth(C, A, q, vec2(s * 0.070, -0.288), vec2(s * 0.074, -0.288 - 0.062 - 0.040 * jaw), 0.031, 0.005, 1.0, aa, 0.0);
-        drawTooth(C, A, q, vec2(s * 0.300, -0.262), vec2(s * 0.293, -0.262 - 0.052 - 0.032 * jaw), 0.029, 0.005, 1.0, aa, -s * 0.004);
+        vec2 f0 = vec2(s * 0.205, -0.285);
+        vec2 f1 = vec2(s * (0.222 + 0.022 * jaw), -0.285 - (0.220 + 0.145 * jaw));
+        drawTooth(C, A, q, f0, f1, 0.058, 0.005, 1.0, aa, s * 0.014);
+        drawTooth(C, A, q, vec2(s * 0.076, -0.286), vec2(s * 0.080, -0.286 - 0.070 - 0.046 * jaw), 0.034, 0.005, 1.0, aa, 0.0);
+        drawTooth(C, A, q, vec2(s * 0.325, -0.258), vec2(s * 0.317, -0.258 - 0.056 - 0.036 * jaw), 0.032, 0.005, 1.0, aa, -s * 0.004);
     }
 
     // ---------------- lower jaw ----------------
-    float yj = -0.405 - 0.445 * jaw;
-    float dJaw = sdEllipse(q - vec2(0.0, yj), vec2(0.325, 0.118));
-    dJaw = smin(dJaw, sdEllipse(q - vec2(0.0, yj - 0.035), vec2(0.235, 0.108)), 0.055);
+    float yj = -0.415 - 0.465 * jaw;
+    float dJaw = sdEllipse(q - vec2(0.0, yj), vec2(0.355, 0.122));
+    dJaw = smin(dJaw, sdEllipse(q - vec2(0.0, yj - 0.035), vec2(0.255, 0.112)), 0.055);
     if (dJaw < aa * 2.5) {
         float fillJ = smoothstep(aa * 1.5, -aa * 1.5, dJaw);
-        float gAmtJ = gild * (0.34 + 0.52 * smoothstep(0.0, 0.30, abs(q.x)));
+        float gAmtJ = gild * (0.30 + 0.50 * smoothstep(0.0, 0.30, abs(q.x))) * 0.85;
         float eo;
         vec3 jc = armorColor(q - vec2(0.0, yj), gAmtJ, 1.32, 5.1, eo);
         jc *= 0.70 + 0.36 * smoothstep(yj - 0.10, yj + 0.08, q.y);
         put(C, A, fillJ, jc);
-        float lipD = sdEllipse(q - vec2(0.0, yj), vec2(0.322, 0.116));
+        float lipD = sdEllipse(q - vec2(0.0, yj), vec2(0.352, 0.120));
         float lip = smoothstep(aa * 2.2, aa * 0.7, abs(lipD + 0.010)) * smoothstep(yj + 0.015, yj + 0.055, q.y);
         put(C, A, lip * 0.86, mix(inkCol * 0.8, goldM(0.82, 0.42), gild));
     }
@@ -339,25 +362,25 @@ vec4 headFront(vec2 q) {
         float lo = smoothstep(0.02, 0.25, jaw);
         for (int k = 0; k < 2; k++) {
             float s = (k == 0) ? -1.0 : 1.0;
-            drawTooth(C, A, q, vec2(s * 0.145, yj + 0.060), vec2(s * (0.132 - 0.022 * jaw), yj + 0.060 + 0.135 + 0.062 * jaw), 0.044, 0.005, lo, aa, -s * 0.010);
-            drawTooth(C, A, q, vec2(s * 0.045, yj + 0.078), vec2(s * 0.046, yj + 0.078 + 0.058 + 0.024 * jaw), 0.028, 0.004, lo, aa, 0.0);
-            drawTooth(C, A, q, vec2(s * 0.245, yj + 0.058), vec2(s * 0.240, yj + 0.058 + 0.050 + 0.022 * jaw), 0.026, 0.004, lo, aa, 0.0);
+            drawTooth(C, A, q, vec2(s * 0.160, yj + 0.060), vec2(s * (0.146 - 0.024 * jaw), yj + 0.060 + 0.150 + 0.070 * jaw), 0.050, 0.005, lo, aa, -s * 0.010);
+            drawTooth(C, A, q, vec2(s * 0.050, yj + 0.078), vec2(s * 0.051, yj + 0.078 + 0.064 + 0.026 * jaw), 0.030, 0.004, lo, aa, 0.0);
+            drawTooth(C, A, q, vec2(s * 0.270, yj + 0.058), vec2(s * 0.264, yj + 0.058 + 0.055 + 0.024 * jaw), 0.028, 0.004, lo, aa, 0.0);
         }
     }
 
     // ---------------- upper lip line with flared corners ----------------
     {
-        float dLip = chain5(q, vec2(-0.365, -0.268), vec2(-0.165, -0.315), vec2(0.0, -0.292), vec2(0.165, -0.315), vec2(0.365, -0.268), 0.058, 0.058);
+        float dLip = chain5(q, vec2(-0.405, -0.262), vec2(-0.185, -0.318), vec2(0.0, -0.292), vec2(0.185, -0.318), vec2(0.405, -0.262), 0.062, 0.062);
         float fillL = smoothstep(aa * 1.5, -aa * 1.5, dLip);
-        float coreL = smoothstep(0.0, -0.045, dLip);
-        vec3 lc = mix(inkCol, goldM(0.74, 0.28), gild * (0.32 + 0.48 * smoothstep(0.25, 0.85, coreL)));
+        float coreL = smoothstep(0.0, -0.048, dLip);
+        vec3 lc = mix(inkCol, goldM(0.74, 0.28), gild * (0.30 + 0.46 * smoothstep(0.25, 0.85, coreL)));
         lc *= 0.72 + 0.32 * coreL;
         put(C, A, fillL, lc);
         for (int k = 0; k < 2; k++) {
             float s = (k == 0) ? -1.0 : 1.0;
             float wv = sin(T * 3.0 + s * 1.2);
-            vec2 a = vec2(s * 0.345, -0.262), b = vec2(s * 0.465, -0.195 + 0.015 * wv), c = vec2(s * 0.555, -0.135 + 0.03 * wv), d = vec2(s * 0.62, -0.075 + 0.04 * wv);
-            drawLock(C, A, q, a, b, c, d, 0.050, 0.010, inkCol, gGold, gild * 0.62, aa, 131.0 + s);
+            vec2 a = vec2(s * 0.385, -0.255), b = vec2(s * 0.515, -0.190 + 0.015 * wv), c = vec2(s * 0.615, -0.125 + 0.03 * wv), d = vec2(s * 0.69, -0.055 + 0.04 * wv);
+            drawLock(C, A, q, a, b, c, d, 0.054, 0.010, inkCol, gGold, gild * 0.60, aa, 131.0 + s);
         }
     }
 
@@ -367,10 +390,10 @@ vec4 headFront(vec2 q) {
         put(C, A, smoothstep(aa * 1.5, -aa * 1.5, dNose) * 0.45, mix(inkCol * 0.9, goldM(0.60, 0.22), gild * 0.42));
         for (int k = 0; k < 2; k++) {
             float s = (k == 0) ? -1.0 : 1.0;
-            vec2 nc = vec2(s * 0.098, -0.250);
+            vec2 nc = vec2(s * 0.105, -0.258);
             vec2 nl = rot(-s * 0.46) * (q - nc);
-            float dOut = sdEllipse(nl, vec2(0.060, 0.037));
-            float dIn = sdEllipse(rot(-s * 0.46) * (q - nc - vec2(-s * 0.008, 0.004)), vec2(0.035, 0.019));
+            float dOut = sdEllipse(nl, vec2(0.064, 0.039));
+            float dIn = sdEllipse(rot(-s * 0.46) * (q - nc - vec2(-s * 0.008, 0.004)), vec2(0.038, 0.020));
             vec3 rim = mix(inkCol * 1.3, goldM(0.80, 0.32), gild * 0.74);
             put(C, A, smoothstep(aa * 1.4, -aa * 1.4, dOut), rim);
             put(C, A, smoothstep(aa * 1.2, -aa * 1.2, dIn), vec3(0.016, 0.014, 0.013));
@@ -382,36 +405,35 @@ vec4 headFront(vec2 q) {
     // ---------------- fierce golden eyes ----------------
     for (int k = 0; k < 2; k++) {
         float s = (k == 0) ? -1.0 : 1.0;
-        vec2 ec = vec2(s * 0.325, 0.215);
-        vec2 el = rot(-s * 0.24) * (q - ec);
-        float dSock = sdEllipse(el, vec2(0.180, 0.105));
+        vec2 ec = vec2(s * 0.335, 0.222);
+        vec2 el = rot(-s * 0.25) * (q - ec);
+        float dSock = sdEllipse(el, vec2(0.190, 0.112));
         float fillSock = smoothstep(aa * 1.5, -aa * 1.5, dSock);
         put(C, A, fillSock, mix(vec3(0.018, 0.016, 0.015), vec3(0.060, 0.044, 0.030), smoothstep(0.05, -0.05, dSock) * 0.7));
-        float dEye = sdEllipse(el, vec2(0.146, 0.056));
+        float dEye = sdEllipse(el, vec2(0.158, 0.060));
         float halo = exp(-max(dEye, 0.0) * 21.0);
         C += vec3(1.0, 0.66, 0.20) * halo * (0.05 + 0.34 * eye) * (0.8 + 0.2 * sin(T * 9.0 + s));
         if (dEye < aa * 2.5) {
             float fe = smoothstep(aa * 1.3, -aa * 1.3, dEye);
-            vec2 ir = el / vec2(0.146, 0.056);
+            vec2 ir = el / vec2(0.158, 0.060);
             float rlen = length(ir);
             vec3 irisCol = mix(vec3(0.14, 0.085, 0.032), vec3(0.86, 0.56, 0.14), eye);
             irisCol = mix(irisCol, mix(vec3(0.40, 0.23, 0.065), vec3(1.0, 0.90, 0.46), eye), smoothstep(0.95, 0.15, rlen));
             irisCol *= 0.90 + 0.10 * smoothstep(0.2, 0.9, rlen);
             float rim = smoothstep(0.80, 1.0, rlen);
             vec2 pw = q - ec - vec2(-s * 0.006, 0.0);
-            float dPup = sdEllipse(pw, vec2(0.024 + 0.006 * (1.0 - eye), 0.052));
+            float dPup = sdEllipse(pw, vec2(0.025 + 0.006 * (1.0 - eye), 0.056));
             float pup = smoothstep(aa * 1.0, -aa * 1.0, dPup);
             vec3 col = mix(irisCol, vec3(0.014, 0.012, 0.011), max(pup, rim * 0.95));
             // white-hot pinpoint highlight
-            vec2 hl = q - ec - vec2(-s * 0.030, 0.014 + 0.004 * sin(T * 2.4));
-            float h1 = smoothstep(0.022, 0.004, length(hl));
+            vec2 hl = q - ec - vec2(-s * 0.032, 0.015 + 0.004 * sin(T * 2.4));
+            float h1 = smoothstep(0.023, 0.004, length(hl));
             col = mix(col, vec3(1.0, 0.97, 0.88), h1 * (0.60 + 0.40 * eye));
             put(C, A, fe, col);
             C += vec3(1.0, 0.58, 0.15) * fe * eye * (0.08 + 0.20 * pow(max(0.0, 1.0 - rlen), 2.0)) * (1.0 - 0.92 * pup);
         }
         // upper eyelid: an overhanging ink-and-gold lid that narrows the eye
-        vec2 ecLip = ec + vec2(-s * 0.012, 0.038);
-        float dLid = chain4(el, vec2(-0.155, 0.030), vec2(-0.060, 0.062), vec2(0.060, 0.062), vec2(0.155, 0.028), 0.026, 0.020);
+        float dLid = chain4(el, vec2(-0.168, 0.032), vec2(-0.065, 0.067), vec2(0.065, 0.067), vec2(0.168, 0.030), 0.028, 0.022);
         put(C, A, smoothstep(aa * 1.4, -aa * 1.4, dLid) * 0.96, mix(inkCol * 0.9, goldM(0.70, 0.25), gild * 0.40));
     }
 

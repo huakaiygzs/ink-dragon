@@ -6,6 +6,7 @@ uniform float uGildFront;  // gold appears where u > uGildFront; 1.1 = none, -0.
 uniform float uDissolve;   // 0..1 dissolve from head to tail
 uniform float uScaleRows;  // number of scale rows along the body
 uniform float uScaleCols;  // columns across
+uniform float uSpireRows;  // number of dorsal spires along the body
 uniform float uRidge;      // dorsal spire strength 0..1
 uniform float uHalo;       // ink bleed halo strength
 uniform float uAlpha;
@@ -38,7 +39,7 @@ void main() {
 
     float flowN = fbm3(vec2(u * uScaleRows * 0.38 - uT * 0.85 + uSeed, t * 1.9));
     float fineN = fbm3(vec2(u * uScaleRows * 2.4 - uT * 1.6 + 2.0, t * 4.2 + 3.0));
-    float cellBase = hash21(floor(vec2(u * uScaleRows * 2.0, t * 9.0)) + uSeed * 9.1);
+    float cellBase = hash21(floor(vec2(u * uSpireRows * 2.0, t * 9.0)) + uSeed * 9.1);
     float gildAll = smoothstep(uGildFront - 0.02, uGildFront + 0.02, u - cellBase * 0.055 + (rn - 0.5) * 0.03);
 
     vec3 inkBase = mix(vec3(0.022, 0.020, 0.019), vec3(0.125, 0.098, 0.066), 0.32 * flowN + 0.16);
@@ -46,9 +47,9 @@ void main() {
     // ------------------------------------------------------------------ dorsal spires
     if (t > 1.0) {
         float tt = t - 1.0;
-        float sp = u * uScaleRows * 1.62 + 0.18 * sin(uT * 2.3 + u * 16.0);
+        float sp = u * uSpireRows + 0.16 * sin(uT * 2.3 + u * 16.0);
         float sf = fract(sp);
-        float h = 0.46 * pow(1.0 - sf, 0.70) * (0.72 + 0.36 * sin(sp * 0.55 + uSeed * 2.0)) * (0.55 + 0.45 * uRidge);
+        float h = 0.50 * pow(1.0 - sf, 0.72) * (0.72 + 0.36 * sin(sp * 0.55 + uSeed * 2.0)) * (0.55 + 0.45 * uRidge);
         float hh = max(h, 0.02);
         float tip = clamp(tt / hh, 0.0, 1.0);
         float spike = smoothstep(hh + 0.022, hh - 0.018, tt) * smoothstep(0.0, 0.035, tt) * uRidge;
@@ -99,29 +100,32 @@ void main() {
     float sy = (t - 0.10) * uScaleCols;
     float off = (mod(floor(sx), 2.0) < 0.5) ? 0.0 : 0.5;
     vec2 gg = vec2(sy + off, sx);
+    float row = floor(gg.y);
+    float fy = fract(gg.y);
+    float fx = fract(gg.x) - 0.5;
     vec2 cell = floor(gg);
-    vec2 f = fract(gg) - 0.5;
-    vec2 l = vec2(f.x, f.y + 0.13);
-    float r = length(vec2(l.x, l.y * 1.06));
-    float edge = smoothstep(0.43, 0.63, r);
-    vec2 ln = normalize(vec2(l.x, l.y + 0.10) + vec2(1e-5));
-    float diff = 0.54 + 0.46 * clamp(dot(ln, normalize(vec2(-0.52, 0.80))), -1.0, 1.0);
-    float spec = pow(clamp(dot(ln, normalize(vec2(-0.34, 0.92))), 0.0, 1.0), 8.0);
+    float r = length(vec2(fx * 1.02, (fy - 0.52) * 0.94));
+    float edge = smoothstep(0.55, 0.74, r);
+    float rim = smoothstep(0.40, 0.52, r) * (1.0 - smoothstep(0.54, 0.66, r));
+    vec2 ln = normalize(vec2(fx, (fy - 0.42) * 0.9) + vec2(1e-5));
+    float diff = 0.52 + 0.48 * clamp(dot(ln, normalize(vec2(-0.48, 0.82))), -1.0, 1.0);
+    float spec = pow(clamp(dot(ln, normalize(vec2(-0.32, 0.94))), 0.0, 1.0), 9.0);
     float cellR = hash21(cell + uSeed * 17.3);
     float cellR2 = hash21(cell * 1.37 + 4.1 + uSeed);
-    float glintWave = pow(0.5 + 0.5 * sin(sx * 0.62 + t * 2.0 - uT * 5.2 + cellR * 23.0 + uSeed * 3.0), 10.0);
+    float glintWave = pow(0.5 + 0.5 * sin(sx * 0.55 + t * 2.0 - uT * 5.2 + cellR * 23.0 + uSeed * 3.0), 10.0);
     float gold = smoothstep(uGildFront - 0.02, uGildFront + 0.02, u - cellR2 * 0.075 + (fineN - 0.5) * 0.035);
     // embossed ink scales before gilding
-    vec3 sInk = ink * (0.68 + 0.56 * diff) * (1.0 - 0.55 * edge);
+    vec3 sInk = ink * (0.68 + 0.56 * diff) * (1.0 - 0.58 * edge);
     sInk += vec3(0.085, 0.068, 0.046) * spec * (1.0 - edge);
     sInk += vec3(0.30, 0.21, 0.085) * glintWave * 0.45 * uGloss * (1.0 - edge);
     // golden scales
-    float gShade = diff * (0.95 - 0.30 * edge);
+    float gShade = diff * (0.98 - 0.34 * edge);
     float gSpec = spec * (1.0 - 0.82 * edge) + glintWave * (0.30 + 0.55 * uGloss) * (1.0 - 0.5 * edge);
     vec3 sGold = goldColor(gShade, gSpec, 1.0);
-    sGold *= 0.86 + 0.22 * cellR + 0.10 * (flowN - 0.5);
+    sGold *= 0.84 + 0.24 * cellR + 0.10 * (flowN - 0.5);
+    sGold += goldColor(0.92, 0.35, 1.0) * rim * 0.25;
     // fine hammered micro-texture on each scale
-    float micro = vnoise(vec2(f.x * 9.0 + cellR * 40.0, f.y * 9.0 + sx * 2.0));
+    float micro = vnoise(vec2(fx * 9.0 + cellR * 40.0, fy * 7.0 + sx * 2.0));
     sGold *= 0.90 + 0.16 * micro;
     // crisp specular glint sweeping along the body
     float sweep = pow(max(0.0, 1.0 - abs(u * 3.0 - (uT * 0.8 + uSeed) - 0.1) * 2.2), 3.0);
@@ -147,7 +151,7 @@ void main() {
     bellyCol *= 0.86 + 0.20 * flowN;
 
     // ------------------------------------------------------------------ dorsal crest root
-    float csp = u * uScaleRows * 1.62;
+    float csp = u * uSpireRows;
     float csf = fract(csp);
     float crestShade = 0.35 + 0.45 * (1.0 - csf);
     vec3 crestCol = mix(ink * 1.15, goldColor(crestShade, 0.25 * (1.0 - csf) + 0.15, 0.95), gildAll * 0.82);

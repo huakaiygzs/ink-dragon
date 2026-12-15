@@ -99,9 +99,9 @@ void main() {
         float rad = 130.0 + 960.0 * pow(r3, 0.82);
         vec2 c = vec2(2040.0, 1310.0);
         pos = c + vec2(cos(ang) * rad * 1.08, sin(ang) * rad * 0.66 + 120.0 * sin(uT * 0.6 + r4 * TAU));
-        alpha = env * (0.22 + 0.62 * r5) * (0.45 + 0.55 * sin(uT * 3.4 + id)) * uAlphaMul;
-        col = mix(vec3(1.0, 0.70, 0.26), vec3(1.0, 0.93, 0.68), r6);
-        size = 1.4 + 4.2 * pow(r7, 2.0);
+        alpha = env * (0.30 + 0.62 * r5) * (0.45 + 0.55 * sin(uT * 3.4 + id)) * uAlphaMul;
+        col = mix(vec3(0.86, 0.60, 0.19), vec3(0.99, 0.86, 0.52), r6);
+        size = 2.0 + 5.2 * pow(r7, 2.0);
     } else if (uMode < 3.5) {
         // ---------- roar sparks blasting outward with the shockwave
         float t0 = uT0 + r1 * uLife * 0.90;
@@ -113,9 +113,9 @@ void main() {
             pos = uOrigin + vec2(cos(a), sin(a) * 0.9) * sp * drag;
             pos.y -= 80.0 * dt * dt;
             pos += curl2(vec2(r4 * 90.0, r5 * 90.0), uT * 2.2) * 230.0 * dt;
-            alpha = smoothstep(0.0, 0.04, dt) * pow(max(0.0, 1.0 - dt / 0.95), 1.6) * (0.45 + 0.55 * r6) * (0.7 + 0.3 * sin(uT * 10.0 + id)) * uAlphaMul;
-            col = mix(vec3(1.0, 0.70, 0.26), vec3(1.0, 0.96, 0.78), r7 * r7);
-            size = 2.0 + 7.2 * pow(r8, 2.6);
+            alpha = smoothstep(0.0, 0.04, dt) * pow(max(0.0, 1.0 - dt / 0.95), 1.6) * (0.55 + 0.45 * r6) * (0.7 + 0.3 * sin(uT * 10.0 + id)) * uAlphaMul;
+            col = mix(vec3(0.86, 0.58, 0.17), vec3(1.0, 0.88, 0.56), r7 * r7);
+            size = 2.6 + 8.2 * pow(r8, 2.6);
         }
     } else if (uMode < 4.5) {
         // ---------- Act VI : golden scales dissolving along the enso circle
@@ -131,9 +131,9 @@ void main() {
             float tanv = (r5 - 0.5) * 150.0;
             pos = base + radial * outv * age + tangent * (tanv * age + 28.0 * sin(age * 3.2 + id));
             pos.y += (45.0 + 80.0 * r6) * age + 18.0 * age * age;
-            alpha = smoothstep(0.0, 0.045, age) * pow(max(0.0, 1.0 - age / 1.55), 1.55) * (0.55 + 0.45 * sin(id + age * 6.0)) * uAlphaMul;
-            col = mix(vec3(1.0, 0.72, 0.27), vec3(1.0, 0.95, 0.74), r7 * r8 + 0.15);
-            size = (1.8 + 5.7 * pow(r8, 2.5)) * (1.0 + 0.28 * age);
+            alpha = smoothstep(0.0, 0.045, age) * pow(max(0.0, 1.0 - age / 1.55), 1.55) * (0.62 + 0.38 * sin(id + age * 6.0)) * uAlphaMul;
+            col = mix(vec3(0.80, 0.53, 0.14), vec3(1.0, 0.86, 0.50), r7 * r8 + 0.15);
+            size = (2.2 + 6.2 * pow(r8, 2.5)) * (1.0 + 0.28 * age);
         }
     } else if (uMode < 5.5) {
         // ---------- Act VII : slow golden dust adrift in the quiet paper air
@@ -142,9 +142,9 @@ void main() {
         float y = 250.0 + 1660.0 * r2 + 26.0 * sin(uT * 0.46 + id * 0.61) + (uT - 17.0) * (8.0 + 22.0 * r3);
         pos = vec2(x, y);
         float tw = pow(0.5 + 0.5 * sin(uT * (1.1 + 2.2 * r4) + r5 * 31.0), 2.2);
-        alpha = env * (0.25 + 0.65 * r6) * (0.28 + 0.72 * tw) * uAlphaMul;
-        col = mix(vec3(1.0, 0.74, 0.31), vec3(1.0, 0.95, 0.76), r7);
-        size = 1.2 + 3.8 * pow(r8, 3.0);
+        alpha = env * (0.36 + 0.60 * r6) * (0.30 + 0.70 * tw) * uAlphaMul;
+        col = mix(vec3(0.78, 0.53, 0.16), vec3(0.97, 0.80, 0.42), r7);
+        size = 1.9 + 4.8 * pow(r8, 2.6);
     } else {
         // ---------- Act VI : ink droplets / ink dust shed by the dissolving body
         float p = r1;
@@ -168,5 +168,5 @@ void main() {
     vCol = col;
     vAlpha = clamp(alpha, 0.0, 1.0);
     gl_Position = vec4(pos / vec2(3840.0, 2160.0) * 2.0 - 1.0, 0.0, 1.0);
-    gl_PointSize = (vAlpha > 0.002) ? max(1.4, size * uPxScale) : 0.0;
+    gl_PointSize = (vAlpha > 0.002) ? max(1.8, size * uPxScale) : 0.0;
 }
